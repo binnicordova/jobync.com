@@ -2,7 +2,7 @@ import "dotenv/config";
 import type {ExpoConfig} from "@expo/config-types";
 
 const EAS_OWNER = process.env.EAS_OWNER; // by https://www.binnicordova.com
-const EAS_SLUG = "expo-boilerplate";
+const EAS_SLUG = "jobync";
 const EAS_PROJECT_ID = process.env.EAS_PROJECT_ID;
 
 const VERSION = "0.0.6";
@@ -10,19 +10,19 @@ const VERSION_CODE = 6;
 
 const APP_VARIANTS = {
     development: {
-        identifier: "com.expofs.dev",
-        name: "Expo (Dev)",
-        scheme: "dev.expofs.com",
+        identifier: "com.jobync.dev",
+        name: "JoBync (Dev)",
+        scheme: "dev.jobync.com",
     },
     preview: {
-        identifier: "com.expofs.preview",
-        name: "Expo (Preview)",
-        scheme: "preview.expofs.com",
+        identifier: "com.jobync.preview",
+        name: "JoBync (Preview)",
+        scheme: "preview.jobync.com",
     },
     production: {
-        identifier: "com.expofs",
-        name: "Expo",
-        scheme: "expofs.com",
+        identifier: "com.jobync",
+        name: "JoBync",
+        scheme: "jobync.com",
     },
 };
 

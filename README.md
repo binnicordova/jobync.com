@@ -1,4 +1,4 @@
-![Expo React Native Boilerplate](./resources/expo-rn-boilerplate_bcordova.gif)
+![Jobync — AI Career Copilot](./resources/app-icon.png)
 
 <p align="center">
   <img src="./resources/store_1.png" width="32%" />
@@ -6,13 +6,20 @@
   <img src="./resources/store_3.png" width="32%" />
 </p>
 
-# Expo Boilerplate v0.0.6 — Simple & Friendly by [BinniCordova.com](https://binnicordova.com) [LinkedIn](https://www.linkedin.com/in/binnicordova)
+# Jobync — AI Career Copilot
 
-I've crafted this boilerplate using my 8+ years of experience as an Expo developer. It's a short, easy-to-understand starter for building mobile apps with Expo + React Native. Version **v0.0.6** now includes built-in **AI Agent Skills** I've designed to accelerate your development, control AI generation for higher quality output, and enforce clean code standards automatically. 
+**AI-powered career copilot that transforms your resume and job posts into tailored, ATS-optimized resumes and cover letters to maximize job match success.**
 
-**Who is this for?**
-- Product people and designers who want a quick overview.
-- Developers who need a ready-to-use project with AI-superpowers.
+Jobync is a high-velocity mobile application built with Expo and DeepSeek AI, designed to bridge the gap between job seekers and Applicant Tracking Systems (ATS). By analyzing job descriptions in real-time and matching them against your professional profile, Jobync generates localized, high-impact documents that get you noticed.
+
+## 🚀 Key Features
+
+- **🔍 Smart Job Detection**: Integrated web browser that automatically detects and extracts job postings from LinkedIn, Indeed, Greenhouse, Lever, and more.
+- **📊 ATS-Centric Analysis**: Get an instant "Match Percentage" and ATS score. Identify missing keywords and get actionable suggestions to improve your application.
+- **✨ Instant Tailoring**: Transform your base resume into a job-specific version with a single tap. Generate personalized cover letters that speak directly to the company's needs.
+- **📄 Pro PDF Generation**: High-quality resume and cover letter generation using LaTeX-inspired templates, delivered in standard PDF format.
+- **🤖 DeepSeek Intelligence**: Powered by DeepSeek's advanced LLMs for precise professional profile extraction and high-fidelity content generation.
+- **📱 Mobile-First Workflow**: Designed for the modern job seeker. Apply with confidence directly from your phone.
 
 ## Quick start
 
@@ -23,7 +30,7 @@ I've crafted this boilerplate using my 8+ years of experience as an Expo develop
 1. Create your new app from my template (keeps `.github`, removes git history):
 
 ```sh
-git clone --depth 1 https://github.com/binnicordova/expo-boilerplate.git my-app && cd my-app && rm -rf .git && git init
+git clone --depth 1 https://github.com/binnicordova/jobync.git my-app && cd my-app && rm -rf .git && git init
 ```
 
 > This is the recommended way for this repository template: you keep my AI Skills, prompts, and instruction files, and start your own fresh git repository with no previous commits.
@@ -31,7 +38,7 @@ git clone --depth 1 https://github.com/binnicordova/expo-boilerplate.git my-app 
 If you use `create-expo --template`, some template files (including AI setup under `.github`) can be skipped:
 
 ```sh
-bunx create-expo --template https://github.com/binnicordova/expo-boilerplate
+bunx create-expo --template https://github.com/binnicordova/jobync
 ```
 or use pnpx, npx, yarn...
 
@@ -81,33 +88,22 @@ Then select your TV simulator or device from your native tooling.
 - **Browse stories on the web**: `bun run storybook:web` 🌐
 - **Run tests**: `bun run test`
 
-## Where to look in my code (Project Structure)
+## 📂 Project Structure (Screaming Architecture)
 
-My project follows a **SCREAMING ARCHITECTURE**, where the folder structure clearly communicates the intent and domain of the application rather than just technical details. It includes:
+Our folder structure clearly communicates the intent and domain of the application:
 
 - 📂 **Main code**: `src/`
-- 📱 **App screens**: `src/app/` (Expo Router file-based routing)
-- 🧩 **Shared components**: `src/components/` (Follows **ATOMIC DESIGN** methodology)
+- 📱 **App screens**: `src/app/` (Jobs browser, Analysis, etc.)
+- 🧩 **Shared components**: `src/components/` (Button, AppBar, JobBottomSheet, etc.)
 - 📦 **State management**: `src/stores/` (Global state using Jotai)
-- 🎣 **Hooks**: `src/hooks/` (Custom React hooks)
-- 🎨 **Theme & Styles**: `src/theme/` and `src/styles/` (Design tokens and global styles)
-- 🛠️ **Utils**: `src/utils/` (Helper functions)
+- 🎣 **Hooks**: `src/hooks/` (Custom logic)
+- 🤖 **Services**: `src/services/` (DeepSeek, Document Generation, HTTP)
+- 🎨 **Theme & Styles**: `src/theme/` and `src/styles/` (Design tokens)
+- 📄 **Templates**: `src/templates/` (LaTeX and PDF layouts)
 
-## Technical Stack Details (Architecture)
+## 📡 Deployment
 
-I've built this project with a modern and robust stack:
-
-- **Framework**: Expo / React Native
-- **Language**: TypeScript
-- **Navigation**: Expo Router (File-based routing)
-- **State Management**: Jotai (Atomic state)
-- **Styling**: Styled Components / StyleSheet
-- **Design Pattern**: Atomic Design for components (Atoms, Molecules, Organisms)
-- **Testing**: Jest
-
-## Deployment (AppStore / PlayStore / Web)
-
-When you’re ready to publish, use **EAS (Expo Application Services)**:
+Jobync uses **EAS (Expo Application Services)** for automated builds and updates:
 
 **Build for Production:**
 ```sh
@@ -172,45 +168,9 @@ You can manually trigger these AI powerups by typing "#" and selecting the promp
 #CREATE-PR.prompt.md                  - Generate professional PR descriptions
 ```
 
-## How to create a new APP product, by Binni Cordova
+## 📬 Support & Community
 
-I leverage a high-velocity AI workflow to transform concepts into scaled products in record time:
-
-1. **Strategic Discovery with AI**: I start by using AI (Gemini/ChatGPT/DeepSeek) to analyze the business concept and refine the Requirements. I research potential competitors to identify market gaps and define the "Unfair Advantage" I will build into my code.
-2. **AI-First Design**: I utilize [**STICH Google AI**](https://stitch.withgoogle.com) (Gemma/Gemini) to generate high-fidelity design strategies. I don't just ask for "a UI"—I ask for a design system that works with Expo's primitives.
-3. **Agentic Scaffolding**: I use **GitHub Copilot** or **Cursor** to modify this boilerplate. I ALWAYS anchor the session to my custom **Agent Skills** (like `#expo-architect`) to ensure every line of code generated follows the **Screaming Architecture** and **Atomic Design** principles from day one, based on the generated AI design.
-4. **Res resilient Modeling**: Before writing UI, I define my data models and Jotai atoms. I use the AI to generate the `src/models/` and `src/stores/` layers, creating a type-safe foundation for the entire app.
-5. **Continuous CI/CD (EAS)**: I generate builds using **EAS**. I use `bun run build:prod` to push to the cloud, letting the CI handle the heavy lifting while I continue developing.
-6. **The "No-Wait" Release (OTA)**: Traditional store reviews kill momentum. I bypass them for UI tweaks and logic fixes using **Over-the-Air (OTA)** updates via `bun run update:prod`, pushing changes directly to users in seconds.
-7. **KPI-Driven Iteration**: I monitor analytics and use AI to transform raw user data into actionable feature requests or bug fixes, maintaining a constant state of improvement.
-
-## 🚀 What you can build with this Boilerplate
-
-I designed this architecture to be versatile enough to power the next generation of high-growth startups. Here are some ideal use cases:
-
-- **AI-Native SaaS**:
-  - *Examples*: "Chat with your Data" apps, Personal AI Agents, Automated Content Generators, AI Writing Assistants, Intelligent Research Tools, Coding Copilots, AI Image Editors.
-- **Fintech & Digital Wallets**:
-  - *Examples*: Neobanks, Crypto Wallets, Expense Trackers, Portfolio Managers, Split-Bill Apps, Micro-Lending Platforms, Payroll Management, Stock/Forex Analyzers.
-- **On-Demand Marketplaces**:
-  - *Examples*: Food/Grocery Delivery, Professional Service Platforms (Handymen, Cleaners), Ride-Sharing, Real-Time Peer-to-Peer Rentals, Freelance Talent Hubs.
-- **Healthcare & Wellness**:
-  - *Examples*: Patient Portals, Medication Reminders, Fitness Trackers, Meditation Apps, Mental Health Journals, Telemedicine Platforms, Nutrition & Macro Trackers.
-- **Smart Home (IoT)**:
-  - *Examples*: Smart Lighting Controllers, Home Security Dashboards, Energy Consumption Monitors, Appliance Hubs, Garden Automation Systems.
-- **EdTech Platforms**:
-  - *Examples*: Language Learning Apps, Skill-Based Video Courses, Interactive Flashcards, Student Management Systems, Test Preparation Hubs, Coding Bootcamps.
-- **Enterprise Companion Apps**:
-  - *Examples*: Field Service CRM, Inventory Managers, Internal Employee Portals, Warehouse Logistics Trackers, Sales Enablement Tools, Task Management for Teams.
-- **Travel & Real Estate**:
-  - *Examples*: Itinerary Planners, Property Search & Virtual Tours, Booking Engines, Local Discovery Guides, House Hunting Checklists.
-- **E-commerce & Social**:
-  - *Examples*: Boutique Shopping Apps, Community Discussion Boards, Interest-Based Social Networks, Event Planning Hubs, Membership Clubs.
-
-## 📬 Connect with Binni Cordova
-
-PortFolio
-- [BinniCordova.com](https://binnicordova.com)
+Jobync is actively developed to help the job seeker community.
 
 Feel free to reach out if you have any questions or need support. Call [ +1 (650) 374-4225 ](tel:+16503744225) and ask for Binni Cordova.
 
@@ -220,4 +180,6 @@ Contact me:
 - [![GitHub](https://img.shields.io/badge/GitHub-Profile-%23808080?logo=github)](https://github.com/binnizenobiocordovaleandro)
 - [![Email](https://img.shields.io/badge/Email-Send%20Mail-%23FF5722?logo=gmail)](mailto:binnizenobiocordovaleandro@gmail.com)
 - [![Phone](https://img.shields.io/badge/Phone-Call-%234CAF50?logo=phone)](tel:+1-650-374-4225)
+
+
 
