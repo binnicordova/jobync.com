@@ -323,7 +323,14 @@ const HomeScreen = () => {
                 setPendingAnalyzeRequest(false);
                 runAnalyzeForCurrentPage();
             }
-        } catch {
+        } catch (error) {
+            console.error("Resume preparation failed", error);
+            const message =
+                error instanceof Error
+                    ? error.message
+                    : "An unexpected error occurred while preparing your profile.";
+
+            Alert.alert("Profile Preparation Failed", message);
             setIsPreparingProfile(false);
         }
     };

@@ -1,11 +1,8 @@
-import {type FetchRequestInit, fetch} from "expo/fetch";
 import {cacheKey, getCache, setCache} from "@/utils/cache";
 
 const baseHeaders = {
-    Acept: "application/json",
+    Accept: "application/json",
     "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "*",
-    "Cache-Control": "public, max-age=86400, must-revalidate",
 };
 
 const METHOD = {
@@ -46,12 +43,12 @@ export const http: Http = {
     get: async <T>(url: string, headers = {}): Promise<T> => {
         const key = cacheKey(url, METHOD.GET);
 
-        const options: FetchRequestInit = {
+        const options = {
             method: METHOD.GET,
             headers: {
                 ...baseHeaders,
                 ...headers,
-            } as HeadersInit,
+            },
         };
         const res = await fetch(url, options);
         if (res.status < 200 || res.status >= 300) {
@@ -73,12 +70,12 @@ export const http: Http = {
         body: Record<string, unknown> | Record<string, unknown>[],
         headers = {}
     ): Promise<T> => {
-        const options: FetchRequestInit = {
+        const options = {
             method: "POST",
             headers: {
                 ...baseHeaders,
                 ...headers,
-            } as HeadersInit,
+            },
             body: JSON.stringify(body),
         };
         const res = await fetch(url, options);
