@@ -45,7 +45,6 @@ export default ({config}: {config: ExpoConfig}): ExpoConfig => ({
     version: VERSION,
     orientation: "default",
     icon: "./assets/icon.png",
-    newArchEnabled: true,
     splash: {
         image: "./assets/splash.png",
         resizeMode: "contain",

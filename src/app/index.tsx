@@ -124,6 +124,54 @@ const buildExtractionScript = (requestId: number) => `
 true;
 `;
 
+const LINK_INTERCEPT_SCRIPT = `
+(function() {
+    function setTargets() {
+        try {
+            document.querySelectorAll('a[target="_blank"]').forEach(a => a.setAttribute('target','_self'));
+        } catch (e) {}
+    }
+
+    // Run early and also after DOMContentLoaded
+    try { setTargets(); } catch (e) {}
+    document.addEventListener('DOMContentLoaded', setTargets, false);
+
+    // Helper to navigate within the same WebView
+    function navigateInPlace(url) {
+        try {
+            // Prefer assign so history behaves normally
+            window.location.assign(url);
+        } catch (e) {
+            try { window.location.href = url; } catch (e) {}
+        }
+    }
+
+    // Intercept clicks on anchors and redirect inside the same WebView
+    document.addEventListener('click', function (e) {
+        var el = e.target;
+        while (el && el.tagName !== 'A') el = el.parentElement;
+        if (el && el.href) {
+            e.preventDefault();
+            navigateInPlace(el.href);
+        }
+    }, true);
+
+    // Override window.open to load in the same WebView
+    window.open = function (url) {
+        try { navigateInPlace(url); } catch (e) {}
+        return null;
+    };
+
+    // Also override location.replace/assign to ensure same-window behavior
+    try {
+        var _assign = window.location.assign.bind(window.location);
+        window.location.assign = function(u){ _assign(u); };
+    } catch(e){}
+
+})();
+true;
+`;
+
 type JobContentMessage = {
     type: "JOB_CONTENT";
     requestId?: number;
@@ -409,6 +457,11 @@ const HomeScreen = () => {
                 onLoadStart={() => setLoading(true)}
                 onLoadEnd={() => setLoading(false)}
                 onMessage={handleWebViewMessage}
+                injectedJavaScriptBeforeContentLoaded={LINK_INTERCEPT_SCRIPT}
+                originWhitelist={["*"]}
+                onShouldStartLoadWithRequest={(_request: any) => {
+                    return true;
+                }}
                 allowsBackForwardNavigationGestures
                 sharedCookiesEnabled
                 cacheEnabled

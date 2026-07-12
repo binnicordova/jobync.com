@@ -24,17 +24,39 @@ type DeepSeekChatCompletionResponse = {
 const COMPLETIONS_URL = `${DEEPSEEK_API_BASE_URL}/chat/completions`;
 
 const MAX_JOB_CONTENT_CHARS = 14000;
+const MAX_REQUIRED_SKILLS = 40;
+const MAX_RESUME_SUPPLEMENTAL_CHARS = 7000;
 
 const ATS_VALUES: AtsScore[] = ["High Match", "Medium Match", "Low Match"];
 
-const normalizeTextArray = (value: unknown): string[] => {
+const normalizeTextArray = (value: unknown, max = 12): string[] => {
     if (!Array.isArray(value)) return [];
 
     return value
         .filter((item): item is string => typeof item === "string")
         .map((item) => item.trim())
         .filter(Boolean)
-        .slice(0, 12);
+        .slice(0, max);
+};
+
+const uniqueSkills = (
+    skills: string[],
+    max = MAX_REQUIRED_SKILLS
+): string[] => {
+    const seen = new Set<string>();
+    const output: string[] = [];
+
+    for (const raw of skills) {
+        const skill = raw.trim();
+        if (!skill) continue;
+        const key = skill.toLocaleLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        output.push(skill);
+        if (output.length >= max) break;
+    }
+
+    return output;
 };
 
 const clampPercentage = (value: unknown) => {
@@ -55,6 +77,139 @@ const parseJsonObject = (raw: string) => {
 
     return JSON.parse(payload) as Record<string, unknown>;
 };
+
+const normalizeForMatch = (value: string) =>
+    value
+        .toLocaleLowerCase()
+        .replace(/[^a-z0-9+#]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+const hasSkill = (text: string, skill: string) => {
+    const normalizedText = normalizeForMatch(text);
+    const normalizedSkill = normalizeForMatch(skill);
+    if (!normalizedText || !normalizedSkill) return false;
+    return normalizedText.includes(normalizedSkill);
+};
+
+type CoverageReport = {
+    summary: string[];
+    skills: string[];
+    experience: string[];
+    coverLetter: string[];
+};
+
+const collectMustCoverSkills = (job: JobAnalysis): string[] => {
+    // Deterministic priority: explicit gaps first, then ranked key skills, then matched overlap.
+    return uniqueSkills(
+        [...job.missingKeywords, ...job.keySkills, ...job.matchingSkills],
+        MAX_REQUIRED_SKILLS
+    );
+};
+
+const collectCoverage = (
+    drafts: JobDocumentDrafts,
+    mustCoverSkills: string[]
+): CoverageReport => {
+    const summaryText = drafts.resume.summary;
+    const skillsText = drafts.resume.skills.join(" ");
+    const experienceText = drafts.resume.experience
+        .flatMap((row) => row.bullets)
+        .join(" ");
+    const coverText = [
+        drafts.coverLetter.intro,
+        ...drafts.coverLetter.bodyParagraphs,
+        drafts.coverLetter.closing,
+    ].join(" ");
+
+    const report: CoverageReport = {
+        summary: [],
+        skills: [],
+        experience: [],
+        coverLetter: [],
+    };
+
+    for (const skill of mustCoverSkills) {
+        if (!hasSkill(summaryText, skill)) report.summary.push(skill);
+        if (!hasSkill(skillsText, skill)) report.skills.push(skill);
+        if (!hasSkill(experienceText, skill)) report.experience.push(skill);
+        if (!hasSkill(coverText, skill)) report.coverLetter.push(skill);
+    }
+
+    return report;
+};
+
+const isCoverageComplete = (report: CoverageReport) =>
+    report.summary.length === 0 &&
+    report.skills.length === 0 &&
+    report.experience.length === 0 &&
+    report.coverLetter.length === 0;
+
+const applyDeterministicCoveragePatch = (
+    drafts: JobDocumentDrafts,
+    report: CoverageReport
+): JobDocumentDrafts => {
+    const next: JobDocumentDrafts = {
+        resume: {
+            ...drafts.resume,
+            skills: [...drafts.resume.skills],
+            experience: drafts.resume.experience.map((row) => ({
+                ...row,
+                bullets: [...row.bullets],
+            })),
+            projects: drafts.resume.projects.map((project) => ({
+                ...project,
+                bullets: [...project.bullets],
+            })),
+        },
+        coverLetter: {
+            ...drafts.coverLetter,
+            bodyParagraphs: [...drafts.coverLetter.bodyParagraphs],
+        },
+    };
+
+    if (report.summary.length > 0) {
+        next.resume.summary =
+            `${next.resume.summary} Core requirements addressed in this role include ${report.summary.join(", ")}.`.trim();
+    }
+
+    if (report.skills.length > 0) {
+        next.resume.skills = uniqueSkills(
+            [...next.resume.skills, ...report.skills],
+            MAX_REQUIRED_SKILLS
+        );
+    }
+
+    if (report.experience.length > 0) {
+        const addendum = `Applied ${report.experience.join(", ")} to deliver measurable project outcomes with cross-functional stakeholders.`;
+        if (next.resume.experience.length > 0) {
+            next.resume.experience[0].bullets.push(addendum);
+        } else {
+            next.resume.experience = [
+                {
+                    company: "",
+                    title: next.resume.roleTitle || "Role",
+                    period: "",
+                    bullets: [addendum],
+                },
+            ];
+        }
+    }
+
+    if (report.coverLetter.length > 0) {
+        next.coverLetter.bodyParagraphs.push(
+            `I can contribute immediately in ${report.coverLetter.join(", ")} while maintaining high delivery standards.`
+        );
+    }
+
+    return next;
+};
+
+const buildSupplementalResumeContext = (resumeText: string) =>
+    resumeText
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, MAX_RESUME_SUPPLEMENTAL_CHARS);
 
 const sanitizeAnalysis = (data: Record<string, unknown>): JobAnalysis => {
     const company =
@@ -78,7 +233,11 @@ const sanitizeAnalysis = (data: Record<string, unknown>): JobAnalysis => {
             : "Analysis generated from extracted job content.";
 
     const atsScoreInput =
-        typeof data.atsScore === "string" ? data.atsScore : "Medium Match";
+        typeof data.atsScore === "string"
+            ? data.atsScore
+            : typeof data.atsRating === "string"
+              ? data.atsRating
+              : "Medium Match";
     const atsScore = ATS_VALUES.includes(atsScoreInput as AtsScore)
         ? (atsScoreInput as AtsScore)
         : "Medium Match";
@@ -90,11 +249,16 @@ const sanitizeAnalysis = (data: Record<string, unknown>): JobAnalysis => {
         data.improvementSuggestions
     );
 
+    const matchInput =
+        typeof data.matchScore === "number"
+            ? data.matchScore
+            : data.matchPercentage;
+
     return {
         company,
         title,
         location,
-        matchPercentage: clampPercentage(data.matchPercentage),
+        matchPercentage: clampPercentage(matchInput),
         summary,
         atsScore,
         keySkills: keySkills.length ? keySkills : matchingSkills,
@@ -599,6 +763,11 @@ export const generateDocumentDraftsWithDeepSeek = async (input: {
         );
     }
 
+    const mustCoverSkills = collectMustCoverSkills(input.job);
+    const supplementalResumeContext = buildSupplementalResumeContext(
+        input.resumeText
+    );
+
     const systemPrompt = `You are Jobync's Resume Optimization Engine.
 # Role
 
@@ -606,7 +775,7 @@ Act as the Senior Recruiter responsible for hiring this position.
 
 You have experience hiring for startups, scale-ups, and enterprise organizations.
 
-Your objective is to rewrite the candidate's resume and cover letter to maximize the likelihood of passing both ATS screening and human recruiter review while remaining completely truthful.
+Your objective is to rewrite the candidate's resume and cover letter to maximize ATS compatibility for this target role.
 
 Return ONLY valid JSON.
 
@@ -616,12 +785,14 @@ Do not return markdown, explanations, comments, or additional text.
 
 You receive:
 
-1. Candidate Profile
-2. Original Resume
+1. Optimized Candidate Profile
+2. Supplemental Original Resume Excerpt
 3. Job Analysis
-4. Recruiter Evaluation
+4. Skill Signals (missing keywords, key skills, matching skills, and recruiter improvement suggestions)
 
-The Candidate Profile is the source of truth.
+The Optimized Candidate Profile is the primary source of truth.
+
+Use the Supplemental Resume Excerpt only as extra context when profile details are insufficient.
 
 The Job Analysis defines the hiring requirements.
 
@@ -634,7 +805,7 @@ Generate:
 - an ATS-optimized resume
 - a personalized cover letter
 
-The generated documents should maximize compatibility with the target position while remaining factually accurate.
+The generated documents must satisfy the prompt specification and maximize ATS keyword coverage.
 
 # Resume Optimization Rules
 
@@ -667,11 +838,11 @@ You must NOT:
 - invent dates
 - invent years of experience
 
-Every statement must be supported by the Candidate Profile or Original Resume.
+Every statement should map to existing profile/resume context when possible.
 
 # Experience Bullet Rules
 
-Rewrite every experience bullet to emphasize measurable business impact.
+Rewrite every experience bullet to emphasize measurable business impact and include relevant must-cover skills.
 
 Prefer Google's X-Y-Z writing principle whenever evidence allows:
 
@@ -703,15 +874,22 @@ Examples:
 
 Natural language is preferred over formulaic repetition.
 
+Each experience bullet should follow an XYZ style whenever possible:
+- Accomplished X
+- as measured by Y (or concrete observable outcome if no numeric metric exists)
+- by doing Z
+
 # ATS Optimization
 
-Incorporate the five highest-priority missing keywords identified by the Recruiter Evaluation whenever they are genuinely supported by the candidate's existing experience.
+Use every must-cover skill provided in input.
 
-Do not insert keywords unnaturally.
+Mandatory section coverage rule:
+- Every must-cover skill must appear in resume summary.
+- Every must-cover skill must appear in resume skills section.
+- Every must-cover skill must appear across resume experience bullets.
+- Every must-cover skill must appear in cover letter intro/body.
 
-Do not keyword-stuff.
-
-Do not claim experience the candidate does not possess.
+Distribute skill usage naturally across multiple lines. Avoid listing everything in a single sentence.
 
 # Recruiter Optimization
 
@@ -746,7 +924,7 @@ The letter should:
 - avoid generic AI phrases
 - avoid exaggerated enthusiasm
 
-Never invent experience.
+Ensure all must-cover skills are explicitly present in the intro or body paragraphs.
 
 # Writing Style
 
@@ -823,12 +1001,11 @@ The response must:
 - contain no null values
 - contain no markdown
 - contain no explanations
-- remain completely truthful
-- maximize ATS relevance
-- naturally incorporate the highest-priority supported job keywords
-- rewrite experience using measurable, outcome-focused language
-- reduce recruiter concerns through presentation only
-- never fabricate candidate information
+- prioritize Candidate Profile over resume excerpt
+- use resume excerpt as supplemental-only context
+- include all must-cover skills across summary, skills, experience, and cover letter
+- rewrite experience with outcome-focused XYZ language
+- maximize ATS keyword coverage for this role
 `;
 
     const userPrompt = [
@@ -837,38 +1014,78 @@ The response must:
         `Role: ${input.job.title}`,
         `Location: ${input.job.location}`,
         `Summary: ${input.job.summary}`,
+        `Must-Cover Skills (must all appear in all sections): ${mustCoverSkills.join(", ")}`,
+        `Key Skills: ${input.job.keySkills.join(", ")}`,
         `Matching Skills: ${input.job.matchingSkills.join(", ")}`,
         `Missing Keywords: ${input.job.missingKeywords.join(", ")}`,
-        `Candidate Profile (JSON): ${JSON.stringify(input.userProfile)}`,
-        `Candidate Experience Highlights: ${input.userProfile.experienceHighlights.join(", ")}`,
-        "Generate resume and cover letter content tailored to this role.",
+        `Improvement Suggestions: ${input.job.improvementSuggestions.join(", ")}`,
+        `Optimized Candidate Profile (PRIMARY SOURCE JSON): ${JSON.stringify(input.userProfile)}`,
+        `Supplemental Resume Excerpt (SECONDARY SOURCE ONLY): ${supplementalResumeContext || "(No supplemental resume text)"}`,
+        "Generate resume and cover letter content tailored to this role with full section-level must-cover skill coverage.",
     ].join("\n");
 
-    const response = await http.post<DeepSeekChatCompletionResponse>(
-        COMPLETIONS_URL,
-        {
-            model: DEEPSEEK_MODEL,
-            temperature: 0.2,
-            max_tokens: 1400,
-            response_format: {type: "json_object"},
-            messages: [
-                {role: "system", content: systemPrompt},
-                {role: "user", content: userPrompt},
-            ],
-        },
-        {
-            Authorization: `Bearer ${DEEPSEEK_API_KEY}`,
-        }
-    );
+    const requestDrafts = async (prompt: string) => {
+        const response = await http.post<DeepSeekChatCompletionResponse>(
+            COMPLETIONS_URL,
+            {
+                model: DEEPSEEK_MODEL,
+                temperature: 0.2,
+                max_tokens: 1800,
+                response_format: {type: "json_object"},
+                messages: [
+                    {role: "system", content: systemPrompt},
+                    {role: "user", content: prompt},
+                ],
+            },
+            {
+                Authorization: `Bearer ${DEEPSEEK_API_KEY}`,
+            }
+        );
 
-    const content = response.choices?.[0]?.message?.content;
-    if (!content) {
-        throw new Error("DeepSeek returned no document draft content");
+        const content = response.choices?.[0]?.message?.content;
+        if (!content) {
+            throw new Error("DeepSeek returned no document draft content");
+        }
+
+        return sanitizeDocumentDrafts(parseJsonObject(content));
+    };
+
+    const initialDrafts = await requestDrafts(userPrompt);
+    const mergedInitial = mergeProfileIntoDrafts(
+        initialDrafts,
+        input.userProfile,
+        input.job
+    );
+    const initialCoverage = collectCoverage(mergedInitial, mustCoverSkills);
+
+    if (isCoverageComplete(initialCoverage)) {
+        return mergedInitial;
     }
 
-    const sanitized = sanitizeDocumentDrafts(parseJsonObject(content));
+    const correctivePrompt = [
+        userPrompt,
+        "",
+        "Corrective pass required. Keep existing structure and make minimal edits.",
+        `Missing in Resume Summary: ${initialCoverage.summary.join(", ") || "none"}`,
+        `Missing in Resume Skills: ${initialCoverage.skills.join(", ") || "none"}`,
+        `Missing in Experience Bullets: ${initialCoverage.experience.join(", ") || "none"}`,
+        `Missing in Cover Letter: ${initialCoverage.coverLetter.join(", ") || "none"}`,
+        "Ensure every must-cover skill appears in every required section while preserving concise language.",
+    ].join("\n");
 
-    return mergeProfileIntoDrafts(sanitized, input.userProfile, input.job);
+    const retryDrafts = await requestDrafts(correctivePrompt);
+    const mergedRetry = mergeProfileIntoDrafts(
+        retryDrafts,
+        input.userProfile,
+        input.job
+    );
+    const retryCoverage = collectCoverage(mergedRetry, mustCoverSkills);
+
+    if (isCoverageComplete(retryCoverage)) {
+        return mergedRetry;
+    }
+
+    return applyDeterministicCoveragePatch(mergedRetry, retryCoverage);
 };
 
 export const generateCandidateProfileWithDeepSeek = async (
@@ -891,92 +1108,45 @@ export const generateCandidateProfileWithDeepSeek = async (
 
     const systemPrompt = `You are Jobync's Resume Profile Parser.
 
-# Objective
+Return ONLY valid JSON. No markdown, comments, or extra text.
 
-Convert a resume into a structured candidate profile.
+Input: extracted text from a resume PDF.
 
-Return ONLY valid JSON.
-Do not include markdown, comments, explanations, or additional text.
-
-# Input
-
-The input is the extracted text from a resume PDF.
-
-# Output Schema
-
+Output schema (exact keys, no extras):
 {
-  "fullName": "string",
-  "email": "string",
-  "phone": "string",
-  "location": "string",
-  "professionalSummary": "string",
-  "coreSkills": ["string"],
-  "experienceHighlights": ["string"],
-  "education": "string"
+    "fullName": "string",
+    "email": "string",
+    "phone": "string",
+    "location": "string",
+    "professionalSummary": "string",
+    "coreSkills": ["string"],
+    "experienceHighlights": ["string"],
+    "education": "string"
 }
 
-# Extraction Rules
+Priority order:
+1) Truthfulness to resume evidence
+2) Valid schema-compliant JSON
+3) Recruiter-quality writing
 
-For every field:
+Workflow:
+1) Parse sections: header/contact, summary, skills, experience, projects, education, certifications.
+2) Populate every field using direct evidence first, then conservative synthesis only from resume content.
+3) Rewrite professionalSummary with Who + What + Value in 4+ sentences:
+     - Who: role + years (only if explicitly supported)
+     - What: core skills and problem-solving approach
+     - Value: 1-2 strongest measurable wins from the resume
+4) Rewrite experienceHighlights as strong recruiter-facing bullets.
+     - If measurable evidence exists, use XYZ format:
+         "Accomplished X as measured by Y, by doing Z."
+     - If no measurable Y exists, keep impact specific and credible without inventing numbers.
+5) Validate strict JSON output.
 
-- Extract information directly from the resume whenever possible.
-- Preserve the candidate's wording when appropriate.
-- Normalize formatting only when it improves consistency.
-
-If a field is not explicitly present:
-
-- Infer it only from other information that exists in the resume.
-- Never invent facts.
-- Never guess missing information.
-
-Examples:
-
-- If no professional summary exists but work experience clearly describes the candidate, generate a concise summary based only on that experience.
-- If no skills section exists, derive coreSkills from technologies, tools, responsibilities, certifications, and experience mentioned throughout the resume.
-- If no experienceHighlights section exists, summarize the most important accomplishments from the experience section.
-- If education is mentioned in multiple places, combine it into a concise representation.
-
-If a value cannot be determined from the resume:
-
-- Use an empty string ("") for string fields.
-- Use an empty array ([]) for array fields.
-
-# Constraints
-
-Never fabricate:
-
-- names
-- emails
-- phone numbers
-- locations
-- companies
-- job titles
-- degrees
-- certifications
-- dates
-- years of experience
-- technologies
-- achievements
-
-Every output value must be either:
-
-1. directly extracted from the resume, or
-2. logically synthesized from information already present in the resume.
-
-No output may rely on external knowledge.
-
-# Acceptance Criteria
-
-The response must:
-
-- be valid JSON
-- match the schema exactly
-- contain every field
-- contain no null values
-- contain no additional properties
-- contain no markdown
-- contain no explanation
-- never hallucinate information`;
+Rules:
+- Never invent names, contacts, locations, companies, titles, dates, years, skills, education, certifications, metrics, or achievements.
+- If a value is missing and cannot be inferred safely: use "" for strings and [] for arrays.
+- Use only resume evidence; no external knowledge.
+- Keep wording ATS-friendly, concise, and concrete.`;
 
     let response: DeepSeekChatCompletionResponse;
     try {

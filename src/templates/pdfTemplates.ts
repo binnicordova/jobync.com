@@ -13,22 +13,22 @@ const escapeHtml = (value: string) =>
  * Centralized settings for consistency across all pages.
  */
 const LAYOUT = {
-    margin: "1in",
+    margin: "0.85in",
     fontFamily: "'Times New Roman', Times, serif",
     colors: {
-        text: "#111827",
-        muted: "#4b5563",
-        gray: "#777777",
-        border: "#e5e7eb",
+        text: "#111111",
+        muted: "#1f2937",
+        gray: "#4b5563",
+        border: "#111111",
     },
     fontSizes: {
-        name: "20pt",
-        section: "13pt",
-        title: "12pt",
-        body: "11pt",
-        footer: "10pt",
+        name: "18pt",
+        section: "11pt",
+        title: "11pt",
+        body: "10.5pt",
+        footer: "9.5pt",
     },
-    lineHeight: "1.5",
+    lineHeight: "1.35",
 };
 
 const wrapPage = (title: string, body: string) => `
@@ -61,26 +61,32 @@ const wrapPage = (title: string, body: string) => `
     h1 { 
       font-size: ${LAYOUT.fontSizes.name}; 
       font-weight: bold; 
-      margin: 0 0 6pt 0; 
+      margin: 0 0 4pt 0; 
       text-align: center; 
+      text-transform: uppercase;
+      letter-spacing: 1pt;
     }
     
     h2 { 
       font-size: ${LAYOUT.fontSizes.section}; 
       font-weight: bold; 
-      margin: 20pt 0 10pt 0; 
-      border-bottom: 0.75pt solid ${LAYOUT.colors.border}; 
-      padding-bottom: 4pt;
+      margin: 16pt 0 8pt 0; 
+      border-bottom: 0.5pt solid ${LAYOUT.colors.border}; 
+      padding-bottom: 2pt;
       text-transform: uppercase;
+      letter-spacing: 0.6pt;
       /* Prevent section heading from being orphaned */
       break-after: avoid-page;
+      page-break-after: avoid;
     }
 
-    p { margin: 0 0 10pt 0; }
+    p { margin: 0 0 8pt 0; }
 
     .header-info {
       text-align: center;
-      margin-bottom: 20pt;
+      margin-bottom: 14pt;
+      padding-bottom: 8pt;
+      border-bottom: 0.5pt solid ${LAYOUT.colors.border};
       font-size: ${LAYOUT.fontSizes.body};
     }
 
@@ -88,9 +94,16 @@ const wrapPage = (title: string, body: string) => `
 
     /* Layout Components */
     .section-item { 
-      margin-bottom: 16pt; 
+      margin-bottom: 12pt; 
       /* Keep job titles/companies with their first bullets */
-      break-inside: avoid-page; 
+      break-inside: avoid-page;
+      page-break-inside: avoid;
+    }
+
+    /* Allow first experience to start under the heading even with limited remaining space */
+    .section-item.section-item-first {
+      break-inside: auto;
+      page-break-inside: auto;
     }
 
     .row {
@@ -118,12 +131,12 @@ const wrapPage = (title: string, body: string) => `
 
     /* Lists */
     ul {
-      margin: 6pt 0 10pt 0;
+      margin: 5pt 0 8pt 0;
       padding-left: 20pt;
     }
     
     li {
-      margin-bottom: 6pt;
+      margin-bottom: 4pt;
       text-align: left;
     }
     
@@ -139,8 +152,8 @@ const wrapPage = (title: string, body: string) => `
 export const renderResumeHtml = (draft: ResumeDraft) => {
     const experience = draft.experience
         .map(
-            (item) => `
-<div class="section-item">
+            (item, index) => `
+<div class="section-item${index === 0 ? " section-item-first" : ""}">
   <div class="row">
     <span class="job-title">${escapeHtml(item.title)}</span>
     <span class="period">${escapeHtml(item.period)}</span>
@@ -154,29 +167,13 @@ export const renderResumeHtml = (draft: ResumeDraft) => {
         )
         .join("");
 
-    const projects = draft.projects
-        .map(
-            (item) => `
-<div class="section-item">
-  <div class="row">
-    <span class="job-title">${escapeHtml(item.name)}</span>
-  </div>
-  <ul>${item.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join("")}</ul>
-</div>
-`
-        )
-        .join("");
-
     return wrapPage(
         `${draft.fullName} Resume`,
         `
 <div class="header">
   <h1>${escapeHtml(draft.fullName)}</h1>
   <div class="header-info">
-    <div>${escapeHtml(draft.location)}</div>
-    <div class="muted">
-      ${escapeHtml(draft.email)} | ${escapeHtml(draft.phone)} | ${escapeHtml(draft.linkedin)}
-    </div>
+    ${escapeHtml(draft.location)} | ${escapeHtml(draft.email)} | ${escapeHtml(draft.phone)} | ${escapeHtml(draft.linkedin)}
   </div>
 </div>
 
@@ -188,9 +185,6 @@ export const renderResumeHtml = (draft: ResumeDraft) => {
 
 <h2>Professional Experience</h2>
 ${experience}
-
-<h2>Projects</h2>
-${projects}
 
 <h2>Education</h2>
 <div class="section-item">
