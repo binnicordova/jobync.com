@@ -1,25 +1,39 @@
-![Jobync — AI Career Copilot](./resources/app-icon.png)
+![JobYnc — AI Career Copilot](./resources/jobync-thumb.png)
+
+# JobYnc — AI Career Copilot
+
+**Your personal, AI-powered career strategist that bridges the gap between your professional potential and Applicant Tracking Systems (ATS).**
+
+JobYnc is a mission-critical mobile application built with Expo and DeepSeek AI, engineered for responsibility and success. It transforms the overwhelming job application process into a structured, data-driven workflow, generating tailored, high-impact resumes and cover letters that command attention.
 
 <p align="center">
-  <img src="./resources/store_1.png" width="32%" />
-  <img src="./resources/store_2.png" width="32%" />
-  <img src="./resources/store_3.png" width="32%" />
+  <img src="./resources/store_.png" width="32%" />
+  <img src="./resources/store_0.jpeg" width="32%" />
+  <img src="./resources/store_1.jpeg" width="32%" />
+</p>
+<p align="center">
+  <img src="./resources/store_2.jpeg" width="32%" />
+  <img src="./resources/store_3.jpeg" width="32%" />
+  <img src="./resources/store_4.jpeg" width="32%" />
+</p>
+<p align="center">
+  <img src="./resources/store_5.jpeg" width="32%" />
+  <img src="./resources/store_6.jpeg" width="32%" />
+  <img src="./resources/store_7.png" width="32%" />
 </p>
 
-# Jobync — AI Career Copilot
+## 🛡️ Professional & Trusted
 
-**AI-powered career copilot that transforms your resume and job posts into tailored, ATS-optimized resumes and cover letters to maximize job match success.**
-
-Jobync is a high-velocity mobile application built with Expo and DeepSeek AI, designed to bridge the gap between job seekers and Applicant Tracking Systems (ATS). By analyzing job descriptions in real-time and matching them against your professional profile, Jobync generates localized, high-impact documents that get you noticed.
+JobYnc prioritizes your career growth with a mobile-first philosophy. We believe in high-fidelity analysis and precise document generation to ensure your application reflects the highest standards of professionalism.
 
 ## 🚀 Key Features
 
-- **🔍 Smart Job Detection**: Integrated web browser that automatically detects and extracts job postings from LinkedIn, Indeed, Greenhouse, Lever, and more.
-- **📊 ATS-Centric Analysis**: Get an instant "Match Percentage" and ATS score. Identify missing keywords and get actionable suggestions to improve your application.
-- **✨ Instant Tailoring**: Transform your base resume into a job-specific version with a single tap. Generate personalized cover letters that speak directly to the company's needs.
-- **📄 Pro PDF Generation**: High-quality resume and cover letter generation using LaTeX-inspired templates, delivered in standard PDF format.
-- **🤖 DeepSeek Intelligence**: Powered by DeepSeek's advanced LLMs for precise professional profile extraction and high-fidelity content generation.
-- **📱 Mobile-First Workflow**: Designed for the modern job seeker. Apply with confidence directly from your phone.
+- **🔍 Intelligent Job Extraction**: A secure, integrated browser that identifies and parses job postings from major platforms like LinkedIn, Indeed, Greenhouse, and Lever instantly.
+- **📊 Deep ATS Analysis**: Gain immediate insights with "Match Percentage" and ATS scoring. Our engine identifies critical gaps and provides actionable strategic advice.
+- **✨ Strategic Tailoring**: Dynamically adapt your professional profile to match specific job requirements. Generate bespoke cover letters that resonate with hiring managers.
+- **📄 High-Fidelity PDF Generation**: Enterprise-grade document rendering using LaTeX-inspired logic, delivering standard, clean, and professional PDFs.
+- **🤖 DeepSeek Intelligence**: Leveraging advanced Large Language Models for sophisticated profile extraction and high-quality professional content.
+- **📱 Mobile-Optimized Excellence**: Purpose-built for the modern professional on the move. Manage your entire application lifecycle with confidence from your phone.
 
 ## Quick start
 
@@ -103,7 +117,7 @@ Our folder structure clearly communicates the intent and domain of the applicati
 
 ## 📡 Deployment
 
-Jobync uses **EAS (Expo Application Services)** for automated builds and updates:
+JobYnc uses **EAS (Expo Application Services)** for automated builds and updates:
 
 **Build for Production:**
 ```sh
@@ -180,6 +194,7 @@ Contact me:
 - [![GitHub](https://img.shields.io/badge/GitHub-Profile-%23808080?logo=github)](https://github.com/binnizenobiocordovaleandro)
 - [![Email](https://img.shields.io/badge/Email-Send%20Mail-%23FF5722?logo=gmail)](mailto:binnizenobiocordovaleandro@gmail.com)
 - [![Phone](https://img.shields.io/badge/Phone-Call-%234CAF50?logo=phone)](tel:+1-650-374-4225)
+
 
 
 
