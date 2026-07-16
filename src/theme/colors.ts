@@ -11,20 +11,20 @@ type ColorScheme = {
 
 const Colors: Record<ThemeType, ColorScheme> = {
     light: {
-        background: "#fffaf3",
+        background: "#ffffff",
         text: "#1e1e1e",
-        accent: "#ff7a00",
+        accent: "#2563eb",
         error: "#d32f2f",
-        lightness: "#ffe3c9",
-        darkness: "#004d4d",
+        lightness: "#e0e7ff",
+        darkness: "#0f172a",
     },
     dark: {
-        background: "#1a1a1a",
+        background: "#0b1020",
         text: "#f0f0f0",
-        accent: "#ff9500",
+        accent: "#60a5fa",
         error: "#ef5350",
-        lightness: "#3366cc",
-        darkness: "#009e60",
+        lightness: "#1d4ed8",
+        darkness: "#93c5fd",
     },
 };
 
