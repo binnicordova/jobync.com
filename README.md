@@ -7,18 +7,17 @@
 JobYnc is a mission-critical mobile application built with Expo and DeepSeek AI, engineered for responsibility and success. It transforms the overwhelming job application process into a structured, data-driven workflow, generating tailored, high-impact resumes and cover letters that command attention.
 
 <p align="center">
-  <img src="./resources/store_.png" width="32%" />
-  <img src="./resources/store_0.jpeg" width="32%" />
-  <img src="./resources/store_1.jpeg" width="32%" />
+  <img src="./resources/store_0.png" width="32%" />
+  <img src="./resources/store_1.png" width="32%" />
+  <img src="./resources/store_2.png" width="32%" />
 </p>
 <p align="center">
-  <img src="./resources/store_2.jpeg" width="32%" />
-  <img src="./resources/store_3.jpeg" width="32%" />
-  <img src="./resources/store_4.jpeg" width="32%" />
+  <img src="./resources/store_3.png" width="32%" />
+  <img src="./resources/store_4.png" width="32%" />
+  <img src="./resources/store_5.png" width="32%" />
 </p>
 <p align="center">
-  <img src="./resources/store_5.jpeg" width="32%" />
-  <img src="./resources/store_6.jpeg" width="32%" />
+  <img src="./resources/store_6.png" width="32%" />
   <img src="./resources/store_7.png" width="32%" />
 </p>
 
@@ -128,6 +127,10 @@ bun run build:prod
 ```sh
 bun run update:prod
 ```
+
+## 🖼️ Store Assets
+
+Play Store / App Store listing assets live in `resources/`: screenshots (`store_0.png` – `store_7.png`), the `app-icon_512x512.png` store icon and the `feature-graphic_1024x500.png` feature graphic.
 
 ## Reset Project & Tools
 
