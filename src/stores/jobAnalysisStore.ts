@@ -1,7 +1,11 @@
 import {atom} from "jotai";
+import {triageJobPosting} from "@/career/application/triageJobPosting";
+import {postingKey} from "@/career/domain/autoTriage";
 import type {JobAnalysis, JobDocument, JobPhase} from "@/models/job";
-import {analyzeJobWithDeepSeek} from "@/services/deepseek";
-import {buildDocumentDrafts} from "@/services/documentDrafts";
+import {
+    buildDocumentDrafts,
+    buildFallbackDrafts,
+} from "@/services/documentDrafts";
 import {userResumeDataAtom} from "@/stores/user";
 import {
     renderCoverLetterLatex,
@@ -24,25 +28,76 @@ export const currentJobUrlAtom = atom<string>("");
 export const jobAnalysisAtom = atom<JobAnalysis | null>(null);
 export const jobDocumentsAtom = atom<JobDocument[]>([]);
 
+/** Verdicts from automatic on-device triage, by posting (see postingKey). */
+export const triageCacheAtom = atom<Readonly<Record<string, JobAnalysis>>>({});
+
+/**
+ * Checks a posting on the device without opening anything. Never uses the
+ * cloud and never throws: a missed automatic check just means the user taps
+ * Analyze as before.
+ */
+export const autoTriageJobAtom = atom(
+    null,
+    async (get, set, payload: AnalyzeJobPayload) => {
+        const key = postingKey(payload.url);
+        if (get(triageCacheAtom)[key]) return;
+        const userResumeData = await get(userResumeDataAtom);
+        if (!userResumeData) return;
+        try {
+            const analysis = await triageJobPosting(
+                {
+                    url: payload.url,
+                    jobText: payload.extractedContent,
+                    profile: userResumeData.profile,
+                },
+                "automatic"
+            );
+            set(triageCacheAtom, {...get(triageCacheAtom), [key]: analysis});
+        } catch (error) {
+            console.log("[AutoTriage] skipped:", String(error));
+        }
+    }
+);
+
 export const analyzeJobAtom = atom(
     null,
     async (_get, set, payload: AnalyzeJobPayload | string) => {
         const url = typeof payload === "string" ? payload : payload.url;
         const extractedContent =
             typeof payload === "string" ? "" : payload.extractedContent;
-        const userResumeData = await _get(userResumeDataAtom);
 
-        set(jobPhaseAtom, "analyzing");
         set(sheetVisibleAtom, true);
         set(currentJobUrlAtom, url);
 
-        const aiAnalysis = await analyzeJobWithDeepSeek({
-            url,
-            extractedContent,
-            userProfile: userResumeData?.profile,
-        });
-        set(jobAnalysisAtom, aiAnalysis);
-        set(jobPhaseAtom, "analyzed");
+        // Already checked on the device while browsing: show it, no new call.
+        const cached = _get(triageCacheAtom)[postingKey(url)];
+        if (cached) {
+            set(jobAnalysisAtom, cached);
+            set(jobPhaseAtom, "analyzed");
+            return;
+        }
+
+        const userResumeData = await _get(userResumeDataAtom);
+        set(jobPhaseAtom, "analyzing");
+
+        try {
+            const analysis = await triageJobPosting({
+                url,
+                jobText: extractedContent,
+                profile: userResumeData?.profile,
+            });
+            set(jobAnalysisAtom, analysis);
+            set(triageCacheAtom, {
+                ..._get(triageCacheAtom),
+                [postingKey(url)]: analysis,
+            });
+            set(jobPhaseAtom, "analyzed");
+        } catch (error) {
+            // Return to the browser state; the caller shows the error.
+            set(jobPhaseAtom, "idle");
+            set(sheetVisibleAtom, false);
+            throw error;
+        }
     }
 );
 
@@ -61,7 +116,7 @@ export const generateDocumentsAtom = atom(null, async (get, set) => {
             name: `Resume_${slugCompany}`,
             type: "resume",
             status: "generating",
-            subtitle: "ATS Optimized · Skills Added",
+            subtitle: "Tailoring to this role…",
         },
         {
             id: "cover-letter",
@@ -90,7 +145,22 @@ export const generateDocumentsAtom = atom(null, async (get, set) => {
     }
 
     try {
-        const drafts = await buildDocumentDrafts(analysis, url, userResumeData);
+        const tailored = await buildDocumentDrafts(
+            analysis,
+            url,
+            userResumeData
+        );
+        const drafts =
+            tailored?.drafts ?? buildFallbackDrafts(analysis, userResumeData);
+        const coverage = tailored?.coverage;
+        const coverageTotal = coverage
+            ? coverage.covered.length + coverage.uncovered.length
+            : 0;
+        const resumeSubtitle = !tailored
+            ? "Your profile as-is · tailoring unavailable offline"
+            : coverageTotal > 0
+              ? `Features ${coverage?.covered.length} of ${coverageTotal} job skills you have`
+              : "Tailored to this role";
 
         const resumeLatex = renderResumeLatex(drafts.resume);
         const coverLetterLatex = renderCoverLetterLatex(drafts.coverLetter);
@@ -106,6 +176,7 @@ export const generateDocumentsAtom = atom(null, async (get, set) => {
         set(jobDocumentsAtom, [
             {
                 ...docs[0],
+                subtitle: resumeSubtitle,
                 status: "ready",
                 localUri: resumePdfUri,
                 latexSource: resumeLatex,

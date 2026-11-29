@@ -1,4 +1,3 @@
-import "dotenv/config";
 import type {ExpoConfig} from "@expo/config-types";
 
 const EAS_OWNER = process.env.EAS_OWNER; // by https://www.binnicordova.com
@@ -44,11 +43,6 @@ export default ({config}: {config: ExpoConfig}): ExpoConfig => ({
     version: VERSION,
     orientation: "default",
     icon: "./assets/icon.png",
-    splash: {
-        image: "./assets/splash.png",
-        resizeMode: "contain",
-        backgroundColor: "#ffffff",
-    },
     updates: {
         url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
         fallbackToCacheTimeout: 0,
@@ -60,7 +54,6 @@ export default ({config}: {config: ExpoConfig}): ExpoConfig => ({
         supportsTablet: true,
         bundleIdentifier: getUniqueIdentifier(),
         infoPlist: {
-            UIBackgroundModes: ["process"],
             ITSAppUsesNonExemptEncryption: false,
         },
     },
@@ -74,6 +67,8 @@ export default ({config}: {config: ExpoConfig}): ExpoConfig => ({
     web: {
         favicon: "./assets/favicon.png",
         bundler: "metro",
+        // Server output runs /api/page, the engine of the web in-app browser.
+        output: "server",
     },
     extra: {
         router: {
@@ -91,6 +86,8 @@ export default ({config}: {config: ExpoConfig}): ExpoConfig => ({
             "expo-router",
             {
                 root: "src/app",
+                // /api/page powers the web version of the in-app browser.
+                apiRoutes: true,
             },
         ],
         [
@@ -103,7 +100,23 @@ export default ({config}: {config: ExpoConfig}): ExpoConfig => ({
                 enableBackgroundRemoteNotifications: true,
             },
         ],
+        [
+            "expo-splash-screen",
+            {
+                image: "./assets/splash.png",
+                resizeMode: "contain",
+                backgroundColor: "#ffffff",
+            },
+        ],
         "expo-updates",
-        "expo-background-task",
+        "expo-sharing",
+        "expo-status-bar",
+        [
+            "expo-build-properties",
+            {
+                // firebase-ai-ondevice (Gemini Nano via ML Kit) needs Android 8.0+.
+                android: {minSdkVersion: 26},
+            },
+        ],
     ],
 });

@@ -1,5 +1,5 @@
 import type {TabTriggerSlotProps} from "expo-router/ui";
-import {forwardRef, type Ref} from "react";
+import {type ComponentRef, forwardRef, type Ref} from "react";
 import {Pressable, type View} from "react-native";
 import {Icon, type IconProps} from "@/components/Icon/Icon";
 import {isTV} from "@/constants/platform";
@@ -8,12 +8,17 @@ import {FONT_SIZE} from "@/theme/fonts";
 import {Text} from "../Text/Text";
 import {styles} from "./TabButton.styles";
 
-export type TabButtonProps = TabTriggerSlotProps & {
+// expo-router's slot props carry a `ref` typed for the old class View; the
+// forwarded ref below is the one that reaches Pressable.
+export type TabButtonProps = Omit<TabTriggerSlotProps, "ref"> & {
     icon: IconProps["name"];
 };
 
 export const TabButton = forwardRef(
-    ({icon, children, isFocused, ...props}: TabButtonProps, ref: Ref<View>) => {
+    (
+        {icon, children, isFocused, ...props}: TabButtonProps,
+        ref: Ref<ComponentRef<typeof View>>
+    ) => {
         const localRef = ref;
         const {lightness, text, background: backgroundColor, accent} = theme();
         return (

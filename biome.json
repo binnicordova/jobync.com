@@ -16,7 +16,9 @@
             "!**/.rnstorybook/storybook.requires.ts",
             "!**/.expo",
             "!**/public",
-            "!**/.vscode"
+            "!**/.vscode",
+            "!android",
+            "!ios"
         ]
     },
     "formatter": {

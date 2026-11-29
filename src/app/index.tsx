@@ -1,176 +1,31 @@
-import {useAtomValue, useSetAtom} from "jotai";
+import {useAtomValue} from "jotai";
 import {useEffect, useRef, useState} from "react";
-import {
-    ActivityIndicator,
-    Alert,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
-} from "react-native";
+import {ActivityIndicator, StyleSheet, TextInput, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
-import WebView, {
-    type WebViewMessageEvent,
-    type WebViewNavigation,
-} from "react-native-webview";
+import {hybridInference} from "@/ai";
+import {BrowserView} from "@/browser/BrowserView/BrowserView";
+import type {
+    BrowserNavigation,
+    BrowserViewHandle,
+} from "@/browser/BrowserView/types";
+import {buildExtractionScript} from "@/browser/jobExtractionScript";
+import {isJobPostingUrl, toNavigableUrl} from "@/browser/jobPage";
+import {SEARCH_ENGINE} from "@/browser/searchEngine";
+import {AnalyzeJobButton} from "@/components/AnalyzeJobButton/AnalyzeJobButton";
 import {Icon} from "@/components/Icon/Icon";
 import {JobBottomSheet} from "@/components/JobBottomSheet/JobBottomSheet";
 import {ResumeSetupSheet} from "@/components/ResumeSetupSheet/ResumeSetupSheet";
 import {TouchableWrapper} from "@/components/TouchableWrapper/TouchableWrapper";
-import type {CandidateProfile} from "@/models/user";
-import {generateCandidateProfileWithDeepSeek} from "@/services/deepseek";
-import {analyzeJobAtom, jobPhaseAtom} from "@/stores/jobAnalysisStore";
-import {saveUserResumeDataAtom, userHasResumeProfileAtom} from "@/stores/user";
+import {useAnalyzeJob} from "@/hooks/useAnalyzeJob";
+import {useAutoTriage} from "@/hooks/useAutoTriage";
+import {useResumeProfileGate} from "@/hooks/useResumeProfileGate";
+import {jobPhaseAtom} from "@/stores/jobAnalysisStore";
 import {theme} from "@/theme/colors";
 import {FONT_FAMILY} from "@/theme/fonts";
-import {SHADOW} from "@/theme/shadow";
 import {SPACING} from "@/theme/spacing";
 
-// ─── Job URL detection ────────────────────────────────────────────────────────
-
-const JOB_URL_PATTERNS = [
-    /linkedin\.com\/jobs/,
-    /indeed\.com\/(job|viewjob)/,
-    /greenhouse\.io\/job/,
-    /lever\.co\/.+\/[\w-]+/,
-    /workday\.com\/.+\/job/,
-    /jobs\.ashbyhq\.com/,
-    /\/careers\//,
-    /\/jobs\//,
-    /\/job\//,
-    /\/*\//,
-];
-
-const isJobUrl = (url: string): boolean =>
-    JOB_URL_PATTERNS.some((p) => p.test(url));
-
-const HOME_URL = "https://google.com";
+const HOME_URL: string = SEARCH_ENGINE.home;
 const EXTRACTION_TIMEOUT_MS = 7000;
-
-const buildExtractionScript = (requestId: number) => `
-(() => {
-    try {
-        const removeUnwantedNodes = (root) => {
-            const selectors = [
-                'script',
-                'style',
-                'noscript',
-                'svg',
-                'img',
-                'video',
-                'audio',
-                'header',
-                'footer',
-                'nav',
-                'aside',
-                '[aria-hidden="true"]',
-            ];
-            selectors.forEach((selector) => {
-                root.querySelectorAll(selector).forEach((node) => node.remove());
-            });
-        };
-
-        const collectFromContainer = (container) => {
-            if (!container) return '';
-            const clone = container.cloneNode(true);
-            removeUnwantedNodes(clone);
-            const text = Array.from(
-                clone.querySelectorAll('h1, h2, h3, p, li, span')
-            )
-                .map((el) => (el.textContent || '').trim())
-                .filter(Boolean)
-                .join('\n');
-            return text;
-        };
-
-        const candidates = [
-            document.querySelector('article'),
-            document.querySelector('main'),
-            document.querySelector('[role="main"]'),
-            document.querySelector('[class*="job" i]'),
-            document.querySelector('[id*="job" i]'),
-            document.body,
-        ].filter(Boolean);
-
-        let best = '';
-        candidates.forEach((candidate) => {
-            const text = collectFromContainer(candidate);
-            if (text.length > best.length) best = text;
-        });
-
-        const normalized = best.replace(/\\s+/g, ' ').trim().slice(0, 45000);
-
-        window.ReactNativeWebView.postMessage(
-            JSON.stringify({
-                type: 'JOB_CONTENT',
-                requestId: ${requestId},
-                url: window.location.href,
-                content: normalized,
-                extractedAt: new Date().toISOString(),
-            })
-        );
-    } catch (error) {
-        window.ReactNativeWebView.postMessage(
-            JSON.stringify({
-                type: 'JOB_CONTENT_ERROR',
-                requestId: ${requestId},
-                url: window.location.href,
-                message: error instanceof Error ? error.message : 'Extraction failed',
-            })
-        );
-    }
-})();
-true;
-`;
-
-const LINK_INTERCEPT_SCRIPT = `
-(function() {
-    function setTargets() {
-        try {
-            document.querySelectorAll('a[target="_blank"]').forEach(a => a.setAttribute('target','_self'));
-        } catch (e) {}
-    }
-
-    // Run early and also after DOMContentLoaded
-    try { setTargets(); } catch (e) {}
-    document.addEventListener('DOMContentLoaded', setTargets, false);
-
-    // Helper to navigate within the same WebView
-    function navigateInPlace(url) {
-        try {
-            // Prefer assign so history behaves normally
-            window.location.assign(url);
-        } catch (e) {
-            try { window.location.href = url; } catch (e) {}
-        }
-    }
-
-    // Intercept clicks on anchors and redirect inside the same WebView
-    document.addEventListener('click', function (e) {
-        var el = e.target;
-        while (el && el.tagName !== 'A') el = el.parentElement;
-        if (el && el.href) {
-            e.preventDefault();
-            navigateInPlace(el.href);
-        }
-    }, true);
-
-    // Override window.open to load in the same WebView
-    window.open = function (url) {
-        try { navigateInPlace(url); } catch (e) {}
-        return null;
-    };
-
-    // Also override location.replace/assign to ensure same-window behavior
-    try {
-        var _assign = window.location.assign.bind(window.location);
-        window.location.assign = function(u){ _assign(u); };
-    } catch(e){}
-
-})();
-true;
-`;
 
 type JobContentMessage = {
     type: "JOB_CONTENT";
@@ -190,25 +45,25 @@ const HomeScreen = () => {
     const {accent, background, text, lightness} = theme();
     const insets = useSafeAreaInsets();
 
-    const webViewRef = useRef<WebView>(null);
-    const [navState, setNavState] = useState<WebViewNavigation | null>(null);
-    const [webViewUrl, setWebViewUrl] = useState(HOME_URL);
+    const browserRef = useRef<BrowserViewHandle>(null);
+    const [navState, setNavState] = useState<BrowserNavigation | null>(null);
+    const [pageUrl, setPageUrl] = useState(HOME_URL);
     const [inputUrl, setInputUrl] = useState(HOME_URL);
     const [loading, setLoading] = useState(true);
     const [jobDetected, setJobDetected] = useState(false);
     const [isExtracting, setIsExtracting] = useState(false);
-    const [resumeSetupVisible, setResumeSetupVisible] = useState(false);
-    const [isPreparingProfile, setIsPreparingProfile] = useState(false);
-    const [pendingAnalyzeRequest, setPendingAnalyzeRequest] = useState(false);
     const extractionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
         null
     );
     const extractionRequestIdRef = useRef(0);
+    /** Why each page read was started: a tap, or automatic triage. */
+    const extractionPurposeRef = useRef(new Map<number, "manual" | "auto">());
 
     const phase = useAtomValue(jobPhaseAtom);
-    const hasResumeProfile = useAtomValue(userHasResumeProfileAtom);
-    const analyzeJob = useSetAtom(analyzeJobAtom);
-    const saveUserResumeData = useSetAtom(saveUserResumeDataAtom);
+    const analyzeJob = useAnalyzeJob();
+    const {requireProfile, sheetProps: resumeSheetProps} =
+        useResumeProfileGate();
+    const autoTriage = useAutoTriage();
 
     const currentUrl = navState?.url ?? HOME_URL;
 
@@ -226,133 +81,82 @@ const HomeScreen = () => {
         };
     }, []);
 
-    const handleNavigationStateChange = (state: WebViewNavigation) => {
+    const handleNavigationChange = (state: BrowserNavigation) => {
         setNavState(state);
-        setJobDetected(isJobUrl(state.url));
+        setJobDetected(isJobPostingUrl(state.url));
         setInputUrl(state.url);
     };
 
     const handleUrlSubmit = () => {
-        let targetUrl = inputUrl.trim();
+        const targetUrl = toNavigableUrl(inputUrl, SEARCH_ENGINE.query);
         if (!targetUrl) return;
-
-        if (
-            !targetUrl.startsWith("http://") &&
-            !targetUrl.startsWith("https://")
-        ) {
-            if (targetUrl.includes(".") && !targetUrl.includes(" ")) {
-                targetUrl = `https://${targetUrl}`;
-            } else {
-                targetUrl = `https://www.google.com/search?q=${encodeURIComponent(
-                    targetUrl
-                )}`;
-            }
-        }
-
         setInputUrl(targetUrl);
-        setWebViewUrl(targetUrl);
+        setPageUrl(targetUrl);
+    };
+
+    const readPage = (purpose: "manual" | "auto") => {
+        extractionRequestIdRef.current += 1;
+        const requestId = extractionRequestIdRef.current;
+        extractionPurposeRef.current.set(requestId, purpose);
+        browserRef.current?.injectJavaScript(buildExtractionScript(requestId));
+        return requestId;
+    };
+
+    /** A job page finished loading: triage it on the device if that's free. */
+    const handleLoadEnd = () => {
+        setLoading(false);
+        if (isJobPostingUrl(currentUrl) && autoTriage.wants(currentUrl)) {
+            readPage("auto");
+        }
     };
 
     const runAnalyzeForCurrentPage = () => {
         if (isExtracting) return;
 
-        extractionRequestIdRef.current += 1;
-        const requestId = extractionRequestIdRef.current;
+        if (autoTriage.verdictFor(currentUrl)) {
+            analyzeJob({url: currentUrl, extractedContent: ""});
+            return;
+        }
 
         setIsExtracting(true);
         clearExtractionTimeout();
 
+        const requestId = readPage("manual");
         extractionTimerRef.current = setTimeout(() => {
             if (extractionRequestIdRef.current !== requestId) return;
 
             setIsExtracting(false);
             analyzeJob({url: currentUrl, extractedContent: ""});
         }, EXTRACTION_TIMEOUT_MS);
-
-        webViewRef.current?.injectJavaScript(buildExtractionScript(requestId));
-    };
-
-    const savePastedResumeAndPrepareProfile = async (resumeText: string) => {
-        if (isPreparingProfile) return;
-
-        const extractedText = resumeText
-            .replace(/\u00a0/g, " ")
-            .replace(/\r/g, "\n")
-            .replace(/[ \t]+/g, " ")
-            .replace(/\n{3,}/g, "\n\n")
-            .trim();
-        console.log("Received pasted resume text", {
-            resumeChars: extractedText.length,
-        });
-        if (extractedText.length < 80) {
-            Alert.alert(
-                "Paste more resume content",
-                "Please paste enough content from your resume so we can build a better profile."
-            );
-            return;
-        }
-
-        setIsPreparingProfile(true);
-
-        try {
-            console.log("Preparing candidate profile from pasted resume", {
-                resumeChars: extractedText.length,
-            });
-
-            const profile: CandidateProfile =
-                await generateCandidateProfileWithDeepSeek(extractedText);
-
-            console.log("Generated candidate profile", {
-                source: "deepseek",
-                email: profile.email,
-                fullName: profile.fullName,
-                coreSkillsCount: profile.coreSkills.length,
-                experienceHighlightsCount: profile.experienceHighlights.length,
-            });
-
-            saveUserResumeData({
-                resumeText: extractedText,
-                profile,
-                updatedAt: Date.now(),
-            });
-
-            setResumeSetupVisible(false);
-            setIsPreparingProfile(false);
-
-            if (pendingAnalyzeRequest) {
-                setPendingAnalyzeRequest(false);
-                runAnalyzeForCurrentPage();
-            }
-        } catch (error) {
-            console.error("Resume preparation failed", error);
-            const message =
-                error instanceof Error
-                    ? error.message
-                    : "An unexpected error occurred while preparing your profile.";
-
-            Alert.alert("Profile Preparation Failed", message);
-            setIsPreparingProfile(false);
-        }
     };
 
     const handleAnalyze = () => {
-        if (!hasResumeProfile) {
-            setPendingAnalyzeRequest(true);
-            setResumeSetupVisible(true);
-            return;
-        }
-
-        runAnalyzeForCurrentPage();
+        // Inside the tap: Chrome only starts its model download from a gesture.
+        hybridInference.prepareOnDevice();
+        requireProfile(runAnalyzeForCurrentPage);
     };
 
-    const handleWebViewMessage = (event: WebViewMessageEvent) => {
+    const handlePageMessage = (data: string) => {
         try {
-            const message = JSON.parse(event.nativeEvent.data) as
+            const message = JSON.parse(data) as
                 | JobContentMessage
                 | JobContentErrorMessage;
 
+            if (typeof message.requestId !== "number") return;
+            const purpose = extractionPurposeRef.current.get(message.requestId);
+            extractionPurposeRef.current.delete(message.requestId);
+
+            if (purpose === "auto") {
+                if (message.type === "JOB_CONTENT" && message.content) {
+                    autoTriage.triage(
+                        message.url ?? currentUrl,
+                        message.content
+                    );
+                }
+                return;
+            }
             if (
-                typeof message.requestId !== "number" ||
+                purpose !== "manual" ||
                 message.requestId !== extractionRequestIdRef.current
             ) {
                 return;
@@ -427,7 +231,7 @@ const HomeScreen = () => {
 
                 <View style={screenStyles.navButtons}>
                     <TouchableWrapper
-                        onPress={() => webViewRef.current?.goBack()}
+                        onPress={() => browserRef.current?.goBack()}
                         disabled={!navState?.canGoBack}
                         style={[
                             screenStyles.navBtn,
@@ -437,7 +241,7 @@ const HomeScreen = () => {
                         <Icon name="chevron-left" size={22} color={text} />
                     </TouchableWrapper>
                     <TouchableWrapper
-                        onPress={() => webViewRef.current?.goForward()}
+                        onPress={() => browserRef.current?.goForward()}
                         disabled={!navState?.canGoForward}
                         style={[
                             screenStyles.navBtn,
@@ -447,7 +251,7 @@ const HomeScreen = () => {
                         <Icon name="chevron-right" size={22} color={text} />
                     </TouchableWrapper>
                     <TouchableWrapper
-                        onPress={() => webViewRef.current?.reload()}
+                        onPress={() => browserRef.current?.reload()}
                         style={screenStyles.navBtn}
                     >
                         <Icon name="refresh" size={20} color={text} />
@@ -455,54 +259,30 @@ const HomeScreen = () => {
                 </View>
             </View>
 
-            {/* ── WebView ──────────────────────────────────────────────── */}
-            <WebView
-                ref={webViewRef}
-                source={{uri: webViewUrl}}
+            {/* ── Browser: WebView on iOS/Android, proxied frame on web ── */}
+            <BrowserView
+                ref={browserRef}
+                url={pageUrl}
                 style={screenStyles.webview}
-                onNavigationStateChange={handleNavigationStateChange}
+                onNavigationChange={handleNavigationChange}
                 onLoadStart={() => setLoading(true)}
-                onLoadEnd={() => setLoading(false)}
-                onMessage={handleWebViewMessage}
-                injectedJavaScriptBeforeContentLoaded={LINK_INTERCEPT_SCRIPT}
-                originWhitelist={["*"]}
-                onShouldStartLoadWithRequest={(_request: any) => {
-                    return true;
-                }}
-                allowsBackForwardNavigationGestures
-                sharedCookiesEnabled
-                cacheEnabled
+                onLoadEnd={handleLoadEnd}
+                onMessage={handlePageMessage}
             />
 
-            {/* ── Analyze Job FAB ──────────────────────────────────────── */}
+            {/* ── Analyze Job: shows the on-device verdict when there is one */}
             {showFab && (
-                <TouchableOpacity
-                    style={[
-                        screenStyles.fab,
-                        {
-                            backgroundColor: accent,
-                            bottom: insets.bottom + SPACING[5],
-                            ...SHADOW.large,
-                        },
-                    ]}
+                <AnalyzeJobButton
                     onPress={handleAnalyze}
-                    disabled={isExtracting}
-                    activeOpacity={0.88}
-                >
-                    <Icon name="auto-fix" size={18} color="#ffffff" />
-                    <Text style={screenStyles.fabText}>
-                        {isExtracting ? "Extracting..." : "Analyze Job"}
-                    </Text>
-                </TouchableOpacity>
+                    busy={isExtracting}
+                    bottom={insets.bottom + SPACING[5]}
+                    verdict={autoTriage.verdictFor(currentUrl)}
+                />
             )}
 
             {/* ── Bottom Sheet ─────────────────────────────────────────── */}
             <JobBottomSheet />
-            <ResumeSetupSheet
-                visible={resumeSetupVisible}
-                isPreparing={isPreparingProfile}
-                onSaveResumeText={savePastedResumeAndPrepareProfile}
-            />
+            <ResumeSetupSheet {...resumeSheetProps} />
         </View>
     );
 };
@@ -545,21 +325,6 @@ const screenStyles = StyleSheet.create({
     },
     webview: {
         flex: 1,
-    },
-    fab: {
-        position: "absolute",
-        right: SPACING[5],
-        flexDirection: "row",
-        alignItems: "center",
-        paddingVertical: SPACING[3],
-        paddingHorizontal: SPACING[4],
-        borderRadius: 28,
-        gap: SPACING[2],
-    },
-    fabText: {
-        color: "#ffffff",
-        fontSize: 14,
-        fontFamily: FONT_FAMILY.LATO_BOLD,
     },
 });
 

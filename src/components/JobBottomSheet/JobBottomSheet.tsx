@@ -11,9 +11,12 @@ import {
 } from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import {Circle, Svg} from "react-native-svg";
+import {INFERENCE_SOURCE_LABEL} from "@/ai";
+import {EvidenceList} from "@/components/EvidenceList/EvidenceList";
 import {Icon} from "@/components/Icon/Icon";
 import {Text} from "@/components/Text/Text";
 import {TouchableWrapper} from "@/components/TouchableWrapper/TouchableWrapper";
+import {VERDICT_DISPLAY} from "@/components/verdictDisplay";
 import type {JobDocument} from "@/models/job";
 import {
     generateDocumentsAtom,
@@ -215,14 +218,20 @@ export const JobBottomSheet = () => {
                 : analysis.atsScore === "Medium Match"
                   ? "#D97706"
                   : "#DC2626";
+        const verdict = VERDICT_DISPLAY[analysis.verdict];
 
         return (
             <>
                 {/* Header */}
                 <View style={styles.headerRow}>
                     <View style={styles.headerLeft}>
-                        <Text style={[styles.detectedLabel, {color: accent}]}>
-                            ✦ JOB DETECTED
+                        <Text
+                            style={[
+                                styles.detectedLabel,
+                                {color: verdict.color},
+                            ]}
+                        >
+                            {verdict.label}
                         </Text>
                         <Text style={[styles.companyName, {color: text}]}>
                             {analysis.company}
@@ -271,7 +280,7 @@ export const JobBottomSheet = () => {
                             MISSING SKILLS
                         </Text>
                         <View style={styles.missingChipsRow}>
-                            {analysis.missingKeywords.map((kw) => (
+                            {analysis.missingSkills.map(({text: kw}) => (
                                 <View
                                     key={kw}
                                     style={[
@@ -296,8 +305,70 @@ export const JobBottomSheet = () => {
                     </View>
                 </View>
 
+                {/* Where it ran: the hybrid model, made visible */}
+                <Text
+                    accessibilityLabel={`Analyzed ${INFERENCE_SOURCE_LABEL[analysis.inferenceSource]}`}
+                    style={[styles.atsSectionLabel, {color: `${text}88`}]}
+                >
+                    {analysis.inferenceSource === "on-device"
+                        ? "● ANALYZED ON THIS DEVICE · PRIVATE · FREE"
+                        : "● ANALYZED IN THE CLOUD"}
+                </Text>
+
                 {/* Divider */}
                 <View style={[styles.divider, {backgroundColor: lightness}]} />
+
+                {/* Dealbreakers: only ones the posting's own words back up */}
+                {analysis.dealbreakers.length > 0 && (
+                    <>
+                        <Text
+                            style={[styles.sectionHeading, {color: "#DC2626"}]}
+                        >
+                            DEALBREAKERS
+                        </Text>
+                        <EvidenceList
+                            claims={analysis.dealbreakers}
+                            color="#DC2626"
+                        />
+                    </>
+                )}
+
+                {/* The one next step */}
+                {analysis.nextStep ? (
+                    <>
+                        <Text
+                            style={[
+                                styles.sectionHeading,
+                                {color: `${text}88`},
+                            ]}
+                        >
+                            YOUR NEXT STEP
+                        </Text>
+                        <Text style={[styles.summary, {color: text}]}>
+                            {analysis.nextStep}
+                        </Text>
+                    </>
+                ) : null}
+
+                {/* Gaps, in the posting's own words */}
+                {analysis.missingSkills.some((claim) => claim.quote) && (
+                    <>
+                        <Text
+                            style={[
+                                styles.sectionHeading,
+                                {color: `${text}88`},
+                            ]}
+                        >
+                            WHAT THE POSTING ASKS FOR
+                        </Text>
+                        <EvidenceList
+                            claims={analysis.missingSkills.filter(
+                                (claim) => claim.quote
+                            )}
+                            color="#D97706"
+                        />
+                    </>
+                )}
 
                 {/* Summary */}
                 <Text style={[styles.sectionHeading, {color: `${text}88`}]}>
@@ -393,8 +464,16 @@ export const JobBottomSheet = () => {
                 {/* Compact header */}
                 <View style={[styles.headerRow, {marginBottom: SPACING[3]}]}>
                     <View style={styles.headerLeft}>
-                        <Text style={[styles.detectedLabel, {color: accent}]}>
-                            ✦ JOB DETECTED
+                        <Text
+                            style={[
+                                styles.detectedLabel,
+                                {
+                                    color: VERDICT_DISPLAY[analysis.verdict]
+                                        .color,
+                                },
+                            ]}
+                        >
+                            {VERDICT_DISPLAY[analysis.verdict].label}
                         </Text>
                         <Text style={[styles.companyName, {color: text}]}>
                             {analysis.company}

@@ -46,18 +46,6 @@ export const styles = StyleSheet.create({
         fontFamily: FONT_FAMILY.LATO_REGULAR,
         marginBottom: SPACING[5],
     },
-    resumeInput: {
-        borderWidth: 1,
-        borderRadius: 16,
-        minHeight: 180,
-        maxHeight: 240,
-        paddingHorizontal: SPACING[3],
-        paddingVertical: SPACING[3],
-        fontSize: 14,
-        lineHeight: 20,
-        fontFamily: FONT_FAMILY.LATO_REGULAR,
-        marginBottom: SPACING[5],
-    },
     chooseButton: {
         borderRadius: 18,
         minHeight: 62,
@@ -70,6 +58,16 @@ export const styles = StyleSheet.create({
         color: "#ffffff",
         fontSize: 18,
         fontFamily: FONT_FAMILY.LATO_BOLD,
+    },
+    notNowButton: {
+        alignSelf: "center",
+        paddingVertical: SPACING[3],
+        paddingHorizontal: SPACING[5],
+        marginTop: SPACING[2],
+    },
+    notNowText: {
+        fontSize: 15,
+        fontFamily: FONT_FAMILY.LATO_REGULAR,
     },
     loadingContent: {
         flex: 1,
