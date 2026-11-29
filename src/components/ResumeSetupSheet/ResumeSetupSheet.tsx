@@ -1,37 +1,37 @@
-import {useState} from "react";
-import {
-    ActivityIndicator,
-    KeyboardAvoidingView,
-    Modal,
-    Platform,
-    TextInput,
-    View,
-} from "react-native";
+import {ActivityIndicator, Modal, View} from "react-native";
+import {useSafeAreaInsets} from "react-native-safe-area-context";
 import {Icon} from "@/components/Icon/Icon";
 import {Text} from "@/components/Text/Text";
 import {TouchableWrapper} from "@/components/TouchableWrapper/TouchableWrapper";
+import type {ResumeSetupStep} from "@/hooks/useResumeProfileGate";
 import {theme} from "@/theme/colors";
 import {SHADOW} from "@/theme/shadow";
+import {SPACING} from "@/theme/spacing";
 import {styles} from "./ResumeSetupSheet.styles";
 
 type ResumeSetupSheetProps = {
     visible: boolean;
-    isPreparing: boolean;
-    onSaveResumeText: (resumeText: string) => void;
+    /** Work in progress after a PDF was chosen; null while waiting for one. */
+    step: ResumeSetupStep;
+    onPickResume: () => void;
+    /** Closes the sheet without a resume (back button, Escape, "Not now"). */
+    onClose: () => void;
+};
+
+const STEP_LABEL: Record<Exclude<ResumeSetupStep, null>, string> = {
+    "reading-pdf": "Reading your resume…",
+    "building-profile": "Building your profile…",
 };
 
 export const ResumeSetupSheet = ({
     visible,
-    isPreparing,
-    onSaveResumeText,
+    step,
+    onPickResume,
+    onClose,
 }: ResumeSetupSheetProps) => {
     const {accent, background, text, lightness} = theme();
-    const [resumeText, setResumeText] = useState("");
-    const canSave = resumeText.trim().length >= 80;
-
-    const handleSave = () => {
-        onSaveResumeText(resumeText);
-    };
+    // Edge-to-edge Android draws the modal under the navigation bar.
+    const {bottom: bottomInset} = useSafeAreaInsets();
 
     return (
         <Modal
@@ -39,17 +39,15 @@ export const ResumeSetupSheet = ({
             transparent
             animationType="fade"
             statusBarTranslucent
+            onRequestClose={step ? undefined : onClose}
         >
-            <KeyboardAvoidingView
-                style={styles.overlay}
-                behavior={Platform.OS === "ios" ? "padding" : undefined}
-                keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
-            >
+            <View style={styles.overlay}>
                 <View
                     style={[
                         styles.sheet,
                         {
                             backgroundColor: background,
+                            paddingBottom: SPACING[7] + bottomInset,
                             ...SHADOW.extraLarge,
                         },
                     ]}
@@ -58,11 +56,11 @@ export const ResumeSetupSheet = ({
                         style={[styles.handle, {backgroundColor: lightness}]}
                     />
 
-                    {isPreparing ? (
+                    {step ? (
                         <View style={styles.loadingContent}>
                             <ActivityIndicator size="large" color={accent} />
                             <Text style={[styles.loadingText, {color: text}]}>
-                                Preparing your profile...
+                                {STEP_LABEL[step]}
                             </Text>
                         </View>
                     ) : (
@@ -74,13 +72,13 @@ export const ResumeSetupSheet = ({
                                 ]}
                             >
                                 <Icon
-                                    name="clipboard-text-outline"
+                                    name="file-pdf-box"
                                     size={54}
                                     color={accent}
                                 />
                             </View>
                             <Text style={[styles.title, {color: text}]}>
-                                Paste your resume content
+                                Add your resume
                             </Text>
                             <Text
                                 style={[
@@ -88,54 +86,46 @@ export const ResumeSetupSheet = ({
                                     {color: `${text}cc`},
                                 ]}
                             >
-                                Paste your resume text so we can personalize
-                                your job analysis.
+                                Choose your resume PDF. Jobync reads it on this
+                                device and compares every posting you analyze
+                                with it.
                             </Text>
 
-                            <TextInput
-                                value={resumeText}
-                                onChangeText={setResumeText}
-                                multiline
-                                placeholder="Paste your full resume text here"
-                                placeholderTextColor={`${text}66`}
-                                style={[
-                                    styles.resumeInput,
-                                    {
-                                        color: text,
-                                        borderColor: lightness,
-                                        backgroundColor: `${lightness}55`,
-                                    },
-                                ]}
-                                textAlignVertical="top"
-                                autoCapitalize="none"
-                                autoCorrect={false}
-                            />
-
                             <TouchableWrapper
+                                accessibilityRole="button"
                                 style={[
                                     styles.chooseButton,
-                                    {
-                                        backgroundColor: accent,
-                                        opacity: canSave ? 1 : 0.5,
-                                        ...SHADOW.medium,
-                                    },
+                                    {backgroundColor: accent, ...SHADOW.medium},
                                 ]}
-                                onPress={handleSave}
-                                disabled={!canSave}
+                                onPress={onPickResume}
                             >
                                 <Icon
-                                    name="content-save-outline"
+                                    name="file-upload-outline"
                                     size={24}
                                     color="#ffffff"
                                 />
                                 <Text style={styles.chooseButtonText}>
-                                    Save resume text
+                                    Choose resume PDF
+                                </Text>
+                            </TouchableWrapper>
+                            <TouchableWrapper
+                                accessibilityRole="button"
+                                style={styles.notNowButton}
+                                onPress={onClose}
+                            >
+                                <Text
+                                    style={[
+                                        styles.notNowText,
+                                        {color: `${text}aa`},
+                                    ]}
+                                >
+                                    Not now
                                 </Text>
                             </TouchableWrapper>
                         </>
                     )}
                 </View>
-            </KeyboardAvoidingView>
+            </View>
         </Modal>
     );
 };

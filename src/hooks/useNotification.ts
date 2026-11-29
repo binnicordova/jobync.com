@@ -90,7 +90,7 @@ export const initNotification = () => {
                     notification.request.content.title || STRINGS.appName;
                 const body =
                     notification.request.content.body || STRINGS.appName;
-                const url = notification.request.content.data.url as string;
+                const url = notification.request.content.data?.url as string;
                 scheduleLocalNotification(title, body as string, {url});
             });
             Notifications.addNotificationResponseReceivedListener(
@@ -99,7 +99,7 @@ export const initNotification = () => {
                         response.notification.request.content.body ||
                         STRINGS.appName;
                     const url = response.notification.request.content.data
-                        .url as string;
+                        ?.url as string;
                     if (url) router.push(PATHS.WEB(url, title));
                 }
             );

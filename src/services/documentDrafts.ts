@@ -1,11 +1,9 @@
-import type {
-    CoverLetterDraft,
-    JobAnalysis,
-    JobDocumentDrafts,
-    ResumeDraft,
-} from "@/models/job";
+import {
+    type ApplicationDocuments,
+    generateApplicationDocuments,
+} from "@/career/application/generateApplicationDocuments";
+import type {CoverLetterDraft, JobAnalysis, ResumeDraft} from "@/models/job";
 import type {UserResumeData} from "@/models/user";
-import {generateDocumentDraftsWithDeepSeek} from "./deepseek";
 
 const clampList = (items: string[], max = 6) =>
     items.filter(Boolean).slice(0, max);
@@ -24,9 +22,7 @@ const buildResumeFallback = (
     skills: clampList(
         userResumeData.profile.coreSkills.length
             ? userResumeData.profile.coreSkills
-            : analysis.matchingSkills.length
-              ? analysis.matchingSkills
-              : analysis.keySkills,
+            : analysis.matchingSkills,
         10
     ),
     experience: userResumeData.profile.experienceHighlights.length
@@ -54,31 +50,43 @@ const buildCoverFallback = (
     roleTitle: analysis.title,
     company: analysis.company,
     hiringManager: "Hiring Manager",
-    intro: `I am excited to apply for the ${analysis.title} role at ${analysis.company}.`,
-    bodyParagraphs: [
-        userResumeData.profile.professionalSummary ||
-            "My experience aligns strongly with your requirements.",
-    ],
+    intro: `I am applying for the ${analysis.title} role at ${analysis.company}.`,
+    bodyParagraphs: userResumeData.profile.professionalSummary
+        ? [userResumeData.profile.professionalSummary]
+        : [],
     closing:
         "Thank you for considering my application. I would welcome the opportunity to discuss how I can contribute.",
 });
 
+/**
+ * Tailored drafts, or the profile as-is when the cloud is unreachable,
+ * so the user still leaves with a usable document.
+ */
 export const buildDocumentDrafts = async (
     analysis: JobAnalysis,
     url: string,
     userResumeData: UserResumeData
-): Promise<JobDocumentDrafts> => {
+): Promise<ApplicationDocuments | null> => {
     try {
-        return await generateDocumentDraftsWithDeepSeek({
+        return await generateApplicationDocuments({
             job: analysis,
             url,
-            userProfile: userResumeData.profile,
+            profile: userResumeData.profile,
             resumeText: userResumeData.resumeText,
         });
-    } catch {
-        return {
-            resume: buildResumeFallback(analysis, userResumeData),
-            coverLetter: buildCoverFallback(analysis, userResumeData),
-        };
+    } catch (error) {
+        console.warn(
+            "[Documents] Tailoring failed, using profile as-is",
+            error
+        );
+        return null;
     }
 };
+
+export const buildFallbackDrafts = (
+    analysis: JobAnalysis,
+    userResumeData: UserResumeData
+) => ({
+    resume: buildResumeFallback(analysis, userResumeData),
+    coverLetter: buildCoverFallback(analysis, userResumeData),
+});

@@ -1,0 +1,7 @@
+{
+    "name": "firebase-hybrid",
+    "version": "0.1.0",
+    "private": true,
+    "description": "Firebase AI Logic hybrid inference (Gemini Nano on device, Gemini in the cloud) for Android, as a local Expo module.",
+    "main": "index.ts"
+}

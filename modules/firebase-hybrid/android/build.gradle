@@ -1,0 +1,27 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.jobync'
+version = '0.1.0'
+
+android {
+  namespace 'expo.modules.firebasehybrid'
+  defaultConfig {
+    // firebase-ai-ondevice requires Android 8.0 (API 26).
+    minSdkVersion 26
+  }
+}
+
+dependencies {
+  implementation 'com.facebook.react:react-android'
+  // Firebase AI Logic with hybrid inference. The on-device artifact is not in
+  // the Firebase BoM yet, so versions are pinned explicitly.
+  implementation 'com.google.firebase:firebase-ai:18.2.0'
+  // beta07, not beta08: beta08 pulls ML Kit genai-schema alpha2, built with
+  // Kotlin 2.4, which Expo SDK 58's Kotlin 2.2 compiler can't read.
+  implementation 'com.google.firebase:firebase-ai-ondevice:16.0.0-beta07'
+  implementation 'com.google.firebase:firebase-appcheck:20.1.0'
+  implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'
+}
