@@ -8,7 +8,7 @@ Drafts for the Devpost form. Everything here describes what the code does today;
 
 ## Tagline
 
-Know which jobs are worth your application before you apply, checked on your own device.
+Pick your resume once. Jobync finds the jobs that fit, writes each letter on your device, fills the form and sends it.
 
 ## What it does
 
@@ -17,6 +17,15 @@ Jobync is a job-search copilot for Android, iOS and the web. You browse job boar
 Each missing skill and each dealbreaker shows the sentence from the posting that states it. Those quotes are checked against the posting text in code; a quote the model invented is dropped, and a "skip" verdict needs at least one verified dealbreaker.
 
 Your resume is a PDF you choose once. It's read on the device (PDFKit on iOS, PDFBox on Android, PDF.js on the web), turned into a profile, and used for every posting after that. When you decide to apply, Jobync tailors your resume and cover letter to the role, featuring only skills your resume actually shows.
+
+### Autopilot
+
+After the resume, Jobync needs no more taps. It builds a search plan from the resume on the device, finds hiring companies with Gemini and Google Search grounding, reads their open roles from Greenhouse, Lever and Ashby's public APIs, and works through them in the in-app browser where you can watch: each posting is checked against the resume (with verified quotes), a good fit gets a cover letter written on the device and a tailored resume, and the form is filled and submitted. Postings it can't apply to truthfully (a citizenship rule, a language, a country you can't work in) are marked "Not sent" with the posting's own words.
+
+- **Answers from the resume, asked at most once.** Work rights, start date, age, clearance and salary come from the resume and the posting; everything else a form asks is answered from resume facts or from earlier answers, matched on the device. A question only the person can answer is asked once and remembered for every later form, on the phone.
+- **Security codes.** When a form emails a code after Submit, an Android notification listener (local Expo module [modules/verification-codes](../modules/verification-codes)) reads it from Gmail, SMS or WhatsApp, but only from a message that names the employer or the application.
+- **Honest limits.** Jobync never bypasses a CAPTCHA or an anti-bot check: such a form becomes "Tap to finish", already filled. A send that the site doesn't confirm is never resent.
+- **Tested live** on a Samsung Galaxy A26 from a fresh install: confirmed applications sent to Block and Databricks with no taps after the resume.
 
 ## How we used Firebase AI Logic
 
@@ -44,7 +53,8 @@ Jobync existed before the hackathon as an Expo app that called DeepSeek from the
 - Removed the old resume patching that inserted skills the user didn't have into "tailored" resumes.
 - Fixed the page reader, which never ran on any page because of an escaping bug, so earlier analyses ignored the posting text.
 - Removed an unrelated background task that fetched news articles every 15 minutes.
-- Added unit tests for the routing policy, the inference service, the domain rules, the PDF import and the page script (116+ tests).
+- Added unit tests for the routing policy, the inference service, the domain rules, the PDF import and the page script.
+- Built the autopilot: search plan, company discovery with Google Search grounding, public ATS APIs, ranking by fit and work rights, on-device cover letters, form filling (including React-select dropdowns and file uploads), automatic submit, answer memory and the verification-code module. 220 unit tests in total.
 
 ## Challenges
 
@@ -56,7 +66,7 @@ Jobync existed before the hackathon as an Expo app that called DeepSeek from the
 ## What's next
 
 - Move iOS to Firebase 13's `GeminiLanguageModel` once Xcode 27 is available.
-- Reading postings from Greenhouse, Lever and Ashby's public job APIs instead of the page, for complete text.
+- Verification codes on iOS (no notification access there; a share extension for the code email instead).
 - A saved list of triaged postings in Firestore.
 
 ## Demo video script (under 3 minutes)

@@ -13,7 +13,12 @@ export type Prompt = {
 export type InferenceTask =
     | "job-triage"
     | "profile-extraction"
-    | "document-generation";
+    | "document-generation"
+    | "search-plan"
+    | "cover-letter"
+    | "form-answer"
+    | "form-essay"
+    | "form-fact";
 
 /**
  * A request is a plan, not a single prompt: the cloud gets the full-context

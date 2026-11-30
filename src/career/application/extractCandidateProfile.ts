@@ -32,6 +32,14 @@ const PROFILE_SCHEMA = {
             maxItems: 8,
         },
         education: {type: "string"},
+        currentCompany: {
+            type: "string",
+            description: "Employer of the most recent role, empty if none",
+        },
+        currentTitle: {
+            type: "string",
+            description: "Title of the most recent role, empty if none",
+        },
     },
 } as const satisfies ObjectJsonSchema;
 
@@ -70,6 +78,8 @@ const toCandidateProfile = (value: unknown): CandidateProfile => {
         coreSkills: toTextList(raw.coreSkills, 12),
         experienceHighlights: toTextList(raw.experienceHighlights, 8),
         education: toText(raw.education),
+        currentCompany: toText(raw.currentCompany),
+        currentTitle: toText(raw.currentTitle),
     };
 };
 

@@ -86,9 +86,9 @@ export const ResumeSetupSheet = ({
                                     {color: `${text}cc`},
                                 ]}
                             >
-                                Choose your resume PDF. Jobync reads it on this
-                                device and compares every posting you analyze
-                                with it.
+                                Choose your resume PDF. That's all Jobync needs:
+                                it finds jobs that fit it, writes each letter,
+                                fills the forms and applies for you.
                             </Text>
 
                             <TouchableWrapper
