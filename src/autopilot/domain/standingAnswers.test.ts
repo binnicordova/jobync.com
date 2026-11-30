@@ -323,6 +323,15 @@ describe("where the person can apply", () => {
         expect(reachOf("Lima, Peru", peru, "pe")).toBe("yes");
         expect(reachOf("Remote", peru, "pe")).toBe("unknown");
     });
+
+    it("rules nowhere out for someone whose work rights nobody stated", () => {
+        const unstated: StandingAnswers = {
+            ...EMPTY_STANDING,
+            workCountries: [],
+        };
+        expect(reachOf("Toronto; Vancouver", unstated, null)).toBe("unknown");
+        expect(reachOf("Remote - Singapore", unstated, null)).toBe("unknown");
+    });
 });
 
 describe("referrals", () => {
@@ -414,5 +423,43 @@ describe("certifications and permissions", () => {
                 context
             )
         ).toEqual({id: "f", check: true});
+    });
+});
+
+describe("the places postings name", () => {
+    const {countryIn, standingFacts, defaultStanding} = jest.requireActual(
+        "./standingAnswers"
+    ) as typeof import("./standingAnswers");
+
+    it("knows countries by their cities, and more countries than before", () => {
+        expect(countryIn("Remote - Singapore")).toBe("sg");
+        expect(countryIn("Toronto; Vancouver")).toBe("ca");
+        expect(countryIn("APAC; Bandung, West Java, Indonesia")).toBe("id");
+        expect(countryIn("Gurugram")).toBe("in");
+        expect(countryIn("Lima")).toBe("pe");
+        expect(countryIn("Remote")).toBeNull();
+    });
+
+    it("gives the model every standing answer as a plain fact", () => {
+        const standing = defaultStanding(
+            "Engineer (2019 - Present). BSc 2016.",
+            "Lima, Peru",
+            2026
+        );
+        const facts = standingFacts(standing, "Lima, Peru");
+        expect(facts).toContain("Lives in: Lima, Peru.");
+        expect(facts).toContain(
+            "Can work without a visa in: Peru. In any other country: needs visa sponsorship"
+        );
+        expect(facts).toContain("Willing to relocate.");
+        expect(facts).toContain("Was not referred by anyone");
+    });
+
+    it("never gives a work right nobody stated", () => {
+        const standing = defaultStanding("Engineer. BSc 2016.", "", 2026);
+        expect(standing.workCountries).toEqual([]);
+        expect(standingFacts(standing)).toContain(
+            "Work rights stated: none. To work in any country: needs visa sponsorship"
+        );
     });
 });

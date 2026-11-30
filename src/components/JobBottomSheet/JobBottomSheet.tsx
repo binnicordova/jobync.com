@@ -12,12 +12,15 @@ import {
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import {Circle, Svg} from "react-native-svg";
 import {INFERENCE_SOURCE_LABEL} from "@/ai";
+import type {Pose} from "@/companion/domain/pose";
+import {PUP_NAME} from "@/companion/domain/tuning";
 import {EvidenceList} from "@/components/EvidenceList/EvidenceList";
 import {Icon} from "@/components/Icon/Icon";
+import {PupPerch} from "@/components/Pup/PupPerch";
 import {Text} from "@/components/Text/Text";
 import {TouchableWrapper} from "@/components/TouchableWrapper/TouchableWrapper";
 import {VERDICT_DISPLAY} from "@/components/verdictDisplay";
-import type {JobDocument} from "@/models/job";
+import type {JobAnalysis, JobDocument, JobPhase} from "@/models/job";
 import {
     generateDocumentsAtom,
     jobAnalysisAtom,
@@ -31,6 +34,47 @@ import {SHADOW} from "@/theme/shadow";
 import {SPACING} from "@/theme/spacing";
 import {previewPdf, shareManyPdfs, sharePdf} from "@/utils/pdf";
 import {styles} from "./JobBottomSheet.styles";
+
+/** What he does over this sheet: sniffs while it reads, then shows the verdict. */
+const perchOf = (
+    phase: JobPhase,
+    analysis: JobAnalysis | null
+): {pose: Pose; label: string} => {
+    if (phase === "analyzing") {
+        return {
+            pose: "sniff-trail",
+            label: `${PUP_NAME} is reading the posting.`,
+        };
+    }
+    if (phase === "generating") {
+        return {
+            pose: "sniff-air",
+            label: `${PUP_NAME} is writing your documents.`,
+        };
+    }
+    if (phase === "generated") {
+        return {pose: "fetch", label: `${PUP_NAME} brought your documents.`};
+    }
+    switch (analysis?.verdict) {
+        case "apply":
+            return {
+                pose: "point",
+                label: `${PUP_NAME} points: worth applying.`,
+            };
+        case "stretch":
+            return {
+                pose: "notice",
+                label: `${PUP_NAME} is interested: a stretch.`,
+            };
+        case "skip":
+            return {
+                pose: "walk-past",
+                label: `${PUP_NAME} walks past this one.`,
+            };
+        default:
+            return {pose: "rest", label: PUP_NAME};
+    }
+};
 
 // ─── Match ring (SVG arc) ────────────────────────────────────────────────────
 
@@ -201,9 +245,8 @@ export const JobBottomSheet = () => {
 
     const renderAnalyzing = () => (
         <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={accent} />
             <Text style={[styles.loadingText, {color: `${text}99`}]}>
-                Analyzing job posting…
+                Reading the posting against your resume…
             </Text>
         </View>
     );
@@ -588,6 +631,7 @@ export const JobBottomSheet = () => {
                         },
                     ]}
                 >
+                    <PupPerch {...perchOf(phase, analysis)} />
                     {/* Drag handle */}
                     <View style={styles.handle} />
 

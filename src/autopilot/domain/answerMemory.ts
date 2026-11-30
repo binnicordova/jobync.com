@@ -23,6 +23,7 @@ export type Topic =
     | "veteran"
     | "disability"
     | "pronouns"
+    | "time-zone"
     | "consent"
     | "essay"
     | "other";
@@ -43,7 +44,7 @@ const TOPICS: ReadonlyArray<[Topic, RegExp]> = [
     ],
     [
         "start-date",
-        /\bstart date\b|\bnotice period\b|\bwhen (can|could|would) you (start|join)\b|\bavailable to start\b|\bearliest\b/,
+        /\bstart date\b(?! (month|year|day))|\bnotice period\b|\bwhen (can|could|would) you (start|join)\b|\bavailable to start\b|\bearliest\b/,
     ],
     ["relocation", /\breloca/],
     ["on-site", /\b(on-?site|in[- ](the )?office|hybrid|commut)/],
@@ -64,6 +65,7 @@ const TOPICS: ReadonlyArray<[Topic, RegExp]> = [
     ["veteran", /\bveteran\b|\bmilitary\b|\barmed forces\b/],
     ["disability", /\bdisabilit/],
     ["pronouns", /\bpronoun/],
+    ["time-zone", /\btime ?zone\b/],
     [
         "consent",
         /\b(i )?(consent|agree|accept|acknowledg\w*|certify|confirm)\b|\bwith your permission\b|\bi understand that\b|\bgdpr\b|\bprivacy (notice|policy)\b|\bterms\b|\bdata (processing|retention)\b/,
@@ -80,6 +82,18 @@ const PER_EMPLOYER: ReadonlySet<Topic> = new Set([
     "essay",
 ]);
 
+/**
+ * A row of a work or education history ("Title", "Company name", "Start
+ * date month"): the same words mean a job in one section and a degree in
+ * the next, so the answer is read from the resume for each form, never
+ * filed or reused.
+ */
+const HISTORY_FIELD =
+    /^((job|position) )?title$|^(company|employer)( name)?$|^(start|end) (date )?(month|year|day)$|^(from|to)( date)?$|^current(ly)? (work|working) here$/;
+
+export const isHistoryField = (question: string): boolean =>
+    HISTORY_FIELD.test(normalizeQuestion(question));
+
 export const normalizeQuestion = (question: string): string =>
     question
         .toLowerCase()
@@ -95,9 +109,25 @@ export const topicOf = (question: string): Topic => {
     );
 };
 
-/** Where an answer is filed: its topic, or the question's own words. */
-export const questionKey = (question: string): string => {
+/**
+ * Topics whose truthful answer depends on where the role is: "No, I don't
+ * need sponsorship" for a role at home is "Yes" for one abroad. Their
+ * answers are filed per place, never reused for a role somewhere else.
+ */
+const PER_PLACE: ReadonlySet<Topic> = new Set([
+    "sponsorship",
+    "work-authorization",
+]);
+
+/**
+ * Where an answer is filed: its topic, or the question's own words. A
+ * per-place topic is filed with the role's location as well.
+ */
+export const questionKey = (question: string, place = ""): string => {
     const topic = topicOf(question);
+    if (PER_PLACE.has(topic)) {
+        return `${topic}@${normalizeQuestion(place) || "anywhere"}`;
+    }
     return topic === "other" || PER_EMPLOYER.has(topic)
         ? `q:${normalizeQuestion(question)}`
         : topic;
@@ -120,9 +150,11 @@ export const remember = (
     question: string,
     answer: string,
     now = Date.now(),
-    source: MemoryEntry["source"] = "person"
+    source: MemoryEntry["source"] = "person",
+    /** The key the question was asked under, when it was filed per place. */
+    filedAs?: string
 ): AnswerMemory => {
-    const key = questionKey(question);
+    const key = filedAs ?? questionKey(question);
     // What the person said always beats what the model read.
     if (source === "resume" && memory[key] && memory[key].source !== "resume") {
         return memory;
@@ -155,11 +187,25 @@ const SIMILAR_ENOUGH = 0.75;
 /** The remembered answer to this question, by topic or by near-identical words. */
 export const recall = (
     memory: AnswerMemory,
-    question: string
+    question: string,
+    place = ""
 ): MemoryEntry | null => {
-    const key = questionKey(question);
+    const key = questionKey(question, place);
     if (memory[key]) return memory[key];
-    if (!key.startsWith("q:")) return null;
+    if (key.includes("@")) return null;
+    if (!key.startsWith("q:")) {
+        // Saved before its topic existed, under the question's own words.
+        const topic = topicOf(question);
+        return (
+            Object.values(memory)
+                .filter(
+                    (entry) =>
+                        entry.key.startsWith("q:") &&
+                        topicOf(entry.question) === topic
+                )
+                .sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null
+        );
+    }
     let best: MemoryEntry | null = null;
     let bestScore = SIMILAR_ENOUGH;
     for (const entry of Object.values(memory)) {
@@ -238,8 +284,8 @@ export type PendingQuestion = {
     readonly topic: Topic;
 };
 
-export const toPending = (field: FormField): PendingQuestion => ({
-    key: questionKey(field.label || field.name),
+export const toPending = (field: FormField, place = ""): PendingQuestion => ({
+    key: questionKey(field.label || field.name, place),
     question: field.label || field.name,
     kind: field.kind,
     options: [...(field.options ?? [])],
@@ -249,6 +295,8 @@ export const toPending = (field: FormField): PendingQuestion => ({
 export type AnswerContext = {
     readonly company: string;
     readonly resumeText: string;
+    /** The role's location, for answers that depend on the place. */
+    readonly place?: string;
 };
 
 /** "Have you worked at Acme before?": the resume says, without asking. */
@@ -298,7 +346,9 @@ export const answerFromMemory = (
         const answer =
             topic === "previously-employed"
                 ? workedThereBefore(context.company, context.resumeText)
-                : recall(memory, question)?.answer;
+                : isHistoryField(question)
+                  ? undefined
+                  : recall(memory, question, context.place)?.answer;
         const step = answer ? stepFor(field, answer) : null;
         if (step) steps.push(step);
         else unresolved.push(field);

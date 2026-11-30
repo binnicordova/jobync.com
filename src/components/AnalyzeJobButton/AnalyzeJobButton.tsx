@@ -10,6 +10,8 @@ import {SPACING} from "@/theme/spacing";
 type AnalyzeJobButtonProps = {
     onPress: () => void;
     bottom: number;
+    /** Beside Hubert in the corner, by default the screen's edge. */
+    right?: number;
     disabled?: boolean;
     busy?: boolean;
     /**
@@ -23,6 +25,7 @@ type AnalyzeJobButtonProps = {
 export const AnalyzeJobButton = ({
     onPress,
     bottom,
+    right = SPACING[5],
     disabled = false,
     busy = false,
     verdict,
@@ -30,10 +33,10 @@ export const AnalyzeJobButton = ({
     const {accent, text} = theme();
     const display = verdict ? VERDICT_DISPLAY[verdict.verdict] : null;
     const label = busy
-        ? "Reading the page…"
+        ? "Reading…"
         : display && verdict
           ? `${display.short} · ${verdict.matchPercentage}%`
-          : "Analyze Job";
+          : "Check this job";
     const background = disabled ? `${text}33` : (display?.color ?? accent);
 
     return (
@@ -47,7 +50,7 @@ export const AnalyzeJobButton = ({
             accessibilityState={{disabled, busy}}
             style={[
                 styles.fab,
-                {backgroundColor: background, bottom, ...SHADOW.large},
+                {backgroundColor: background, bottom, right, ...SHADOW.large},
             ]}
             onPress={onPress}
             disabled={disabled || busy}
@@ -66,7 +69,6 @@ export const AnalyzeJobButton = ({
 const styles = StyleSheet.create({
     fab: {
         position: "absolute",
-        right: SPACING[5],
         flexDirection: "row",
         alignItems: "center",
         paddingVertical: SPACING[3],

@@ -5,6 +5,7 @@ import {StatusBar} from "expo-status-bar";
 import {getDefaultStore, Provider} from "jotai";
 import {useEffect} from "react";
 import {View} from "react-native";
+import {KeyboardProvider} from "react-native-keyboard-controller";
 import {styles} from "@/styles";
 import {theme} from "@/theme/colors";
 
@@ -33,10 +34,16 @@ const RootLayout = () => {
 
     return (
         <Provider store={getDefaultStore()}>
-            <View style={[styles.baseLayer, {backgroundColor: background}]}>
-                <StatusBar style="auto" />
-                <Slot />
-            </View>
+            {/* The keyboard's every frame, for views that move with it. */}
+            {/* Edge to edge already: the bars are see-through. */}
+            <KeyboardProvider>
+                <View style={[styles.baseLayer, {backgroundColor: background}]}>
+                    {/* Jobync draws light screens only, so dark icons, even
+                        when the phone is in dark mode. */}
+                    <StatusBar style="dark" />
+                    <Slot />
+                </View>
+            </KeyboardProvider>
         </Provider>
     );
 };

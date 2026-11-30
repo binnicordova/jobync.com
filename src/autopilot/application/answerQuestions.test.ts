@@ -118,6 +118,33 @@ describe("answering a form's questions with the models", () => {
         expect(result.open).toEqual([visa]);
     });
 
+    it("answers what follows from the person's facts for this role, without learning it", async () => {
+        const {ai, calls} = fakeAi({
+            "form-fact": {
+                answers: [{id: "v", answer: "Yes", basis: "facts"}],
+            },
+        });
+        const result = await answerWithModels(
+            [visa],
+            context({
+                facts: "Can work without a visa in: Peru. In any other country: needs visa sponsorship.",
+                place: "Remote - Singapore",
+            }),
+            undefined,
+            ai
+        );
+        expect(result.steps).toEqual([{id: "v", choose: "Yes"}]);
+        expect(result.open).toEqual([]);
+        // "Yes" holds for Singapore, not for a role in Peru: never filed.
+        expect(result.learned).toEqual([]);
+        const input = calls[0].cloud.input;
+        expect(input).toContain("located in Remote - Singapore");
+        expect(input).toContain("Can work without a visa in: Peru");
+        expect(calls[0].cloud.instructions).toContain(
+            "Never state a work right the facts don't give"
+        );
+    });
+
     it("keeps saved answers on the device: without a local model it asks instead", async () => {
         const {ai, calls} = fakeAi(
             {"form-fact": {answers: [{id: "v", answer: "", basis: "unknown"}]}},

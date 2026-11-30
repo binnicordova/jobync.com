@@ -11,7 +11,7 @@ import {
 } from "./application";
 import {remainingBudget, weekStart} from "./budget";
 import {eligibilityGate, languageGate} from "./eligibilityGate";
-import {applicantFacts, planFill, splitName} from "./formFill";
+import {applicantFacts, type FormField, planFill, splitName} from "./formFill";
 import {
     dedupeLeads,
     findBoardRefs,
@@ -26,7 +26,9 @@ import {rankLeads, type SearchPlan, toSearchPlan} from "./searchPlan";
 import {
     decideBeforeFill,
     decideSubmit,
+    isAskable,
     isConfirmationPage,
+    isHumanCheck,
 } from "./submissionPolicy";
 
 const lead = (overrides: Partial<Lead> = {}): Lead => ({
@@ -344,6 +346,33 @@ describe("form filling", () => {
         expect(facts.website).toBe("https://ana.dev");
     });
 
+    it("never types the person's name into a work-history row", () => {
+        const row = (id: string, label: string, name: string) => ({
+            id,
+            kind: "text" as const,
+            label,
+            name,
+            required: true,
+        });
+        const plan = planFill(
+            [
+                row(
+                    "c",
+                    "Company name",
+                    "job_application[employments][0][company_name]"
+                ),
+                row("s", "School name", "school_name"),
+                row("w", "Company website", "company_website"),
+                row("n", "Full name", "name"),
+            ],
+            {...facts, currentCompany: "Acme"}
+        );
+        expect(plan.steps).toEqual([
+            {id: "c", value: "Acme"},
+            {id: "n", value: facts.fullName},
+        ]);
+    });
+
     it("fills what the resume answers and leaves the rest to the person", () => {
         const plan = planFill(
             [
@@ -519,6 +548,73 @@ describe("submission policy", () => {
         });
     });
 
+    it("asks the person only about choices; a typed field that refused the resume is theirs to finish", () => {
+        const plan = {
+            steps: [
+                {id: "name", value: "Alex Rivera"},
+                {id: "school", choose: "Universidad de Lima"},
+            ],
+            unanswered: [],
+        };
+        const field = (id: string, kind: FormField["kind"], label: string) => ({
+            id,
+            kind,
+            label,
+            name: id,
+            required: true,
+        });
+        const typed = decideSubmit(
+            "rehearse",
+            plan,
+            {filled: ["school"], failed: ["name"]},
+            [field("name", "text", "Name"), field("school", "select", "School")]
+        );
+        expect(typed).toMatchObject({handoff: {reason: "finish"}});
+        expect("handoff" in typed ? typed.handoff.detail : "").toContain(
+            '"Name" didn\'t take what your resume says'
+        );
+
+        const choice = decideSubmit(
+            "auto",
+            plan,
+            {filled: ["name"], failed: ["school"]},
+            [field("name", "text", "Name"), field("school", "select", "School")]
+        );
+        expect(choice).toMatchObject({handoff: {reason: "questions"}});
+        expect(isAskable(field("x", "email", "Email"))).toBe(false);
+        expect(isAskable(field("x", "other", "School"))).toBe(true);
+    });
+
+    it("leaves a written human check to the person, like a CAPTCHA", () => {
+        const field = (label: string) => ({
+            id: "q",
+            kind: "text" as const,
+            label,
+            name: "q",
+            required: true,
+        });
+        const check = field(
+            "We take security seriously. Please type the phrase 'I am a real applicant' backward in the box below."
+        );
+        expect(isHumanCheck(check)).toBe(true);
+        expect(isHumanCheck(field("Are you a robot?"))).toBe(true);
+        expect(
+            isHumanCheck(field("Are you legally authorized to work in the US?"))
+        ).toBe(false);
+        expect(isHumanCheck(field("Write a short note to the team"))).toBe(
+            false
+        );
+        expect(
+            decideBeforeFill({
+                hasForm: true,
+                hasSubmit: true,
+                challenge: false,
+                loginWall: false,
+                fields: [check],
+            })
+        ).toMatchObject({handoff: {reason: "captcha"}});
+    });
+
     it("recognises the employer's confirmation", () => {
         expect(
             isConfirmationPage("https://jobs.lever.co/acme/1/thanks", "")
@@ -532,6 +628,22 @@ describe("submission policy", () => {
         expect(
             isConfirmationPage("https://x/apply", "Submit application")
         ).toBe(false);
+        // Boards in Latin America and Europe say it in their own language.
+        expect(
+            isConfirmationPage(
+                "https://x/apply",
+                "¡Gracias por postular! Hemos recibido tu postulación."
+            )
+        ).toBe(true);
+        expect(
+            isConfirmationPage("https://x/apply", "Candidatura enviada")
+        ).toBe(true);
+        expect(
+            isConfirmationPage(
+                "https://x/apply",
+                "Vielen Dank für Ihre Bewerbung"
+            )
+        ).toBe(true);
     });
 });
 

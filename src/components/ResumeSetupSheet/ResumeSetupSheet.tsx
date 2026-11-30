@@ -1,11 +1,13 @@
-import {ActivityIndicator, Modal, View} from "react-native";
+import {useAtomValue} from "jotai";
+import {Modal, Text, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
-import {Icon} from "@/components/Icon/Icon";
-import {Text} from "@/components/Text/Text";
-import {TouchableWrapper} from "@/components/TouchableWrapper/TouchableWrapper";
+import {PUP_NAME} from "@/companion/domain/tuning";
+import {Button} from "@/components/Button/Button";
+import {Pup} from "@/components/Pup/Pup";
+import {useReducedMotion} from "@/hooks/useReducedMotion";
 import type {ResumeSetupStep} from "@/hooks/useResumeProfileGate";
-import {theme} from "@/theme/colors";
-import {SHADOW} from "@/theme/shadow";
+import {pupSeedAtom, UNSET_SEED} from "@/stores/companionStore";
+import {LABEL, theme} from "@/theme/colors";
 import {SPACING} from "@/theme/spacing";
 import {styles} from "./ResumeSetupSheet.styles";
 
@@ -19,8 +21,8 @@ type ResumeSetupSheetProps = {
 };
 
 const STEP_LABEL: Record<Exclude<ResumeSetupStep, null>, string> = {
-    "reading-pdf": "Reading your resume…",
-    "building-profile": "Building your profile…",
+    "reading-pdf": "Reading your resume",
+    "building-profile": "Learning your skills",
 };
 
 export const ResumeSetupSheet = ({
@@ -29,102 +31,72 @@ export const ResumeSetupSheet = ({
     onPickResume,
     onClose,
 }: ResumeSetupSheetProps) => {
-    const {accent, background, text, lightness} = theme();
-    // Edge-to-edge Android draws the modal under the navigation bar.
-    const {bottom: bottomInset} = useSafeAreaInsets();
+    const {background, text} = theme();
+    // Edge-to-edge Android draws the modal under the system bars.
+    const insets = useSafeAreaInsets();
+    const still = useReducedMotion();
+    const seed = useAtomValue(pupSeedAtom);
 
     return (
         <Modal
             visible={visible}
-            transparent
             animationType="fade"
             statusBarTranslucent
             onRequestClose={step ? undefined : onClose}
         >
-            <View style={styles.overlay}>
-                <View
-                    style={[
-                        styles.sheet,
-                        {
-                            backgroundColor: background,
-                            paddingBottom: SPACING[7] + bottomInset,
-                            ...SHADOW.extraLarge,
-                        },
-                    ]}
-                >
-                    <View
-                        style={[styles.handle, {backgroundColor: lightness}]}
+            <View
+                style={[
+                    styles.screen,
+                    {
+                        backgroundColor: background,
+                        paddingTop: insets.top + SPACING[6],
+                        paddingBottom: insets.bottom + SPACING[5],
+                    },
+                ]}
+            >
+                {/* The first chapter: a trailing hound takes the person's scent before any trail. */}
+                <View style={styles.scene}>
+                    <Pup
+                        pose={step ? "sniff-trail" : "rest"}
+                        label={
+                            step
+                                ? `${PUP_NAME} is taking your scent from your resume.`
+                                : `${PUP_NAME}, a bloodhound pup, is waiting for your resume.`
+                        }
+                        size={150}
+                        seed={seed === UNSET_SEED ? 1 : seed}
+                        still={still}
                     />
-
-                    {step ? (
-                        <View style={styles.loadingContent}>
-                            <ActivityIndicator size="large" color={accent} />
-                            <Text style={[styles.loadingText, {color: text}]}>
-                                {STEP_LABEL[step]}
-                            </Text>
-                        </View>
-                    ) : (
-                        <>
-                            <View
-                                style={[
-                                    styles.iconContainer,
-                                    {backgroundColor: lightness},
-                                ]}
-                            >
-                                <Icon
-                                    name="file-pdf-box"
-                                    size={54}
-                                    color={accent}
-                                />
-                            </View>
-                            <Text style={[styles.title, {color: text}]}>
-                                Add your resume
-                            </Text>
-                            <Text
-                                style={[
-                                    styles.description,
-                                    {color: `${text}cc`},
-                                ]}
-                            >
-                                Choose your resume PDF. That's all Jobync needs:
-                                it finds jobs that fit it, writes each letter,
-                                fills the forms and applies for you.
-                            </Text>
-
-                            <TouchableWrapper
-                                accessibilityRole="button"
-                                style={[
-                                    styles.chooseButton,
-                                    {backgroundColor: accent, ...SHADOW.medium},
-                                ]}
-                                onPress={onPickResume}
-                            >
-                                <Icon
-                                    name="file-upload-outline"
-                                    size={24}
-                                    color="#ffffff"
-                                />
-                                <Text style={styles.chooseButtonText}>
-                                    Choose resume PDF
-                                </Text>
-                            </TouchableWrapper>
-                            <TouchableWrapper
-                                accessibilityRole="button"
-                                style={styles.notNowButton}
-                                onPress={onClose}
-                            >
-                                <Text
-                                    style={[
-                                        styles.notNowText,
-                                        {color: `${text}aa`},
-                                    ]}
-                                >
-                                    Not now
-                                </Text>
-                            </TouchableWrapper>
-                        </>
+                    <Text
+                        accessibilityRole="header"
+                        style={[styles.title, {color: text}]}
+                    >
+                        {step
+                            ? STEP_LABEL[step]
+                            : `${PUP_NAME} applies for you`}
+                    </Text>
+                    {!step && (
+                        <Text
+                            style={[
+                                styles.description,
+                                {color: LABEL.secondary},
+                            ]}
+                        >
+                            He starts from your resume.
+                        </Text>
                     )}
                 </View>
+
+                {!step && (
+                    <View style={styles.actions}>
+                        <Button title="Add resume" onPress={onPickResume} />
+                        <Button
+                            variant="plain"
+                            title="Not now"
+                            onPress={onClose}
+                        />
+                    </View>
+                )}
             </View>
         </Modal>
     );

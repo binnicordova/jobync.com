@@ -7,7 +7,12 @@ import {
 } from "@/ai";
 import {toText} from "@/career/domain/text";
 import type {CandidateProfile} from "@/models/user";
-import {type AnswerMemory, chooseOption, topicOf} from "../domain/answerMemory";
+import {
+    type AnswerMemory,
+    chooseOption,
+    isHistoryField,
+    topicOf,
+} from "../domain/answerMemory";
 import type {FillStep, FormField} from "../domain/formFill";
 
 export type QuestionContext = {
@@ -20,6 +25,8 @@ export type QuestionContext = {
     readonly coverLetter: string;
     /** What the run already knows (work rights, age...), for deductions. */
     readonly facts?: string;
+    /** Where the role is, as the posting says ("Remote - Singapore"). */
+    readonly place?: string;
 };
 
 /** An answer worth keeping, so the next form that asks gets it for free. */
@@ -93,19 +100,38 @@ const FACTS_SCHEMA = {
                 properties: {
                     id: {type: "string"},
                     answer: {type: "string"},
-                    basis: {type: "string", enum: ["resume", "unknown"]},
+                    basis: {
+                        type: "string",
+                        enum: ["facts", "resume", "unknown"],
+                    },
                 },
             },
         },
     },
 } as const satisfies ObjectJsonSchema;
 
-const FACTS_INSTRUCTIONS = `You fill job-application questions for a person from their resume. Return JSON only: {"answers": [{"id", "answer", "basis"}]}, one entry per question.
+/**
+ * The agent's brief for the questions on one form. Its job is to get the
+ * application sent without the person, so it answers everything the
+ * person's own facts and resume settle, including what follows from them,
+ * and leaves only what would mean inventing something about them.
+ */
+const FACTS_INSTRUCTIONS = `You are Jobync's application agent. You answer the questions on one job application on the person's behalf, so it can be sent without them. Return JSON only: {"answers": [{"id", "answer", "basis"}]}, one entry per question.
 
-basis "resume" only when the resume or the known facts state it, or it follows directly from them: years of experience (count from the dates; total or in the named field), languages and level, skills and their level, education, current role, location, whether they worked at a named company, and citizenship, work-authorization or clearance status as the known facts describe it (for example "None of the above" or "not a U.S. citizen" when the facts say they need sponsorship there).
-For anything the resume doesn't settle (visa or sponsorship, salary, notice period, demographics, consents, how they heard about the job, preferences), basis is "unknown" and answer is "".
+Two sources, both true:
+- Known facts: the person's own standing answers (where they can work, sponsorship, location, start date, salary, relocation, consents). Apply them to each question's wording and to this role's country.
+- The resume.
 
-When options are listed, the answer is exactly one option, copied character for character (for years, pick the option that contains the number). Otherwise a short answer: a number, a word, or one sentence.
+basis "facts" when the known facts settle the question, including what follows from them:
+- Sponsorship and work authorization for the country the question names, else the role's country (from its location, else from what the posting says about where the job is). Never state a work right the facts don't give: when they don't settle that country, answer as someone who needs sponsorship there and isn't authorized.
+- "Yes" to consents, acknowledgements and certifications they accept; a background check they consent to.
+- Declining voluntary demographic questions when an option allows it.
+- "No" to referral questions; the company's careers page or website for how they heard about the job.
+- Start date, notice period, salary, relocation and on-site questions, from the facts.
+basis "resume" when the resume states it or it follows directly: years of experience (count from the dates; total or in the named field), languages and level, skills and level, education, current role and employer, work history, whether they worked at a named company, the city or country they live in.
+basis "unknown" with answer "" only when neither source settles it and any answer would invent a fact about the person: an ID or document number, a date of birth, a home address, references, a legal matter neither mentions (a non-compete or non-solicit agreement, a criminal record), a personal opinion or event. Never guess those.
+
+Format: when options are listed, the answer is exactly one option, copied character for character (for years, the option that contains the number; for a place, the option naming their city, else their country). Otherwise a short answer: a number, a word, or one sentence.
 
 Work and education history fields (title, company, school, degree, discipline, start and end month and year): fill them from the most recent entry in the resume, with basis "resume". When the resume gives only a year, use January for a start month and December for an end month; when the role is current, the end month and year are the current ones.`;
 
@@ -113,10 +139,12 @@ const factsPrompt = (
     fields: readonly FormField[],
     resumeText: string,
     maxResume: number,
-    facts = ""
+    facts = "",
+    role = "",
+    posting = ""
 ): Prompt => ({
     instructions: FACTS_INSTRUCTIONS,
-    input: `Questions:\n${fields
+    input: `${role ? `Role: ${role}\n\n` : ""}Questions:\n${fields
         .map(
             (field) =>
                 `- id: ${field.id}\n  question: ${questionOf(field)}${
@@ -127,8 +155,12 @@ const factsPrompt = (
         )
         .join(
             "\n"
-        )}${facts ? `\n\nKnown facts about them:\n${facts}` : ""}\n\nResume:\n${resumeText.slice(0, maxResume)}`,
+        )}${facts ? `\n\nKnown facts about them:\n${facts}` : ""}\n\nResume:\n${resumeText.slice(0, maxResume)}${posting ? `\n\nPosting (for where the job is):\n${posting}` : ""}`,
 });
+
+/** "Senior Engineer at Coinbase, located in Remote - Singapore". */
+const roleLine = (context: QuestionContext) =>
+    `${context.title} at ${context.company}${context.place ? `, located in ${context.place}` : ""}`;
 
 const answerFromResume = async (
     fields: readonly FormField[],
@@ -140,15 +172,24 @@ const answerFromResume = async (
         {
             task: "form-fact",
             schema: FACTS_SCHEMA,
-            cloud: factsPrompt(fields, context.resumeText, 9000, context.facts),
+            cloud: factsPrompt(
+                fields,
+                context.resumeText,
+                9000,
+                context.facts,
+                roleLine(context),
+                context.posting.slice(0, 1500)
+            ),
             onDevice: factsPrompt(
                 fields,
                 context.resumeText,
                 3200,
-                context.facts
+                context.facts,
+                roleLine(context),
+                context.posting.slice(0, 400)
             ),
             temperature: 0,
-            maxOutputTokens: 120 + fields.length * 60,
+            maxOutputTokens: 160 + fields.length * 60,
             signal,
         },
         (value) => ((value as {answers?: unknown}).answers as unknown[]) ?? []
@@ -205,21 +246,23 @@ const ESSAY_SCHEMA = {
 
 const ESSAY_INSTRUCTIONS = `You answer one free-text question on a job application, in the applicant's own voice ("I"). Return JSON only: {"answer": "...", "grounded": true|false}.
 
-grounded is true when the profile, the resume or the cover letter gives you real material for this question (their work, skills, projects, motivation for this kind of role), and for questions about how they work (practices, collaboration, communication, tools, async or remote habits): answer those with sound professional practices consistent with the resume, without claiming specific experience, employers or years it doesn't state. Questions about their private life, personal opinions or events the documents don't mention are not grounded: return grounded false and answer "".
+grounded is true when the profile, the resume or the cover letter gives you real material for this question (their work, skills, projects, motivation for this kind of role, or why this company: tie what the posting says about the company, its product or mission to something real in their work), and for questions about how they work (practices, collaboration, communication, tools, async or remote habits): answer those with sound professional practices consistent with the resume, without claiming specific experience, employers or years it doesn't state. Questions about their private life, personal opinions or events the documents don't mention are not grounded: return grounded false and answer "".
 
 When grounded: under 120 words, tie one or two real facts to what the question asks. Reuse the posting's hard keywords, never its informal phrases. Never add experience, employers, years or results the documents don't state. No greeting or sign-off.`;
 
 /**
  * Use case: the questions a form asks that saved answers didn't settle.
  *
- * 1. The resume, in one call for the whole form (device first): years of
- *    experience, languages, skill levels. These answers are learned, so the
- *    next form that asks needs no model at all.
+ * 1. The resume and the person's standing facts, in one call for the whole
+ *    form (device first): years of experience, languages, skill levels, and
+ *    what follows from their facts for this role's country (sponsorship,
+ *    authorization, consents). Resume answers are learned, so the next form
+ *    that asks needs no model at all.
  * 2. Saved answers in other words, by the device's model only; the person's
  *    answers never go to the cloud.
  * 3. Free-text questions about their work, written in their voice, only when
  *    the documents give real material.
- * Whatever is left is asked once.
+ * Whatever is left would mean inventing a fact about them: asked once.
  */
 export const answerWithModels = async (
     fields: readonly FormField[],
@@ -246,17 +289,25 @@ export const answerWithModels = async (
             );
             for (const field of factual) {
                 const found = byId.get(field.id);
+                const settled =
+                    found?.answer &&
+                    (found.basis === "resume" || found.basis === "facts");
                 const step =
-                    found && found.basis === "resume" && found.answer
-                        ? stepFrom(field, found.answer)
-                        : null;
+                    settled && found ? stepFrom(field, found.answer) : null;
                 if (step && found) {
                     steps.push(step);
                     sources.push(source);
-                    learned.push({
-                        question: questionOf(field),
-                        answer: found.answer,
-                    });
+                    // What the resume says holds for every form; what follows
+                    // from the facts may depend on this role's country.
+                    if (
+                        found.basis === "resume" &&
+                        !isHistoryField(questionOf(field))
+                    ) {
+                        learned.push({
+                            question: questionOf(field),
+                            answer: found.answer,
+                        });
+                    }
                 } else {
                     open.push(field);
                 }

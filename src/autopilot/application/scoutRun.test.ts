@@ -7,6 +7,7 @@ import type {Lead} from "../domain/lead";
 import {EMPTY_STANDING, type StandingAnswers} from "../domain/standingAnswers";
 import type {FormScan} from "../domain/submissionPolicy";
 import type {PageDriver} from "../infrastructure/pageDriver";
+import {type Milestone, milestonesOf} from "./milestones";
 import {
     DEFAULT_SETTINGS,
     type Drafts,
@@ -119,6 +120,69 @@ const fakePage = (fields: FormField[], confirm = true, showing?: string) => {
         },
     };
     return {page, opened, scripts};
+};
+
+/**
+ * A page that follows a script call by call: what each scan shows and what
+ * the page says after each look once the form is sent.
+ */
+const scriptedPage = (script: {
+    scans: FormField[][];
+    states: Record<string, unknown>[];
+    submitHangs?: boolean;
+}) => {
+    const scripts: string[] = [];
+    const fills: string[] = [];
+    let scans = 0;
+    let states = 0;
+    const at = <T>(list: T[], index: number) =>
+        list[Math.min(index, list.length - 1)];
+    const page: PageDriver = {
+        open: async () => undefined,
+        run: async <T>(build: (id: number) => string): Promise<T> => {
+            const text = build(1);
+            const type = text.match(/type: '(AP_[A-Z]+)'/)?.[1] ?? "";
+            scripts.push(type);
+            switch (type) {
+                case "AP_SCAN":
+                    return {
+                        scan: {
+                            hasForm: true,
+                            fields: at(script.scans, scans++),
+                            challenge: false,
+                            loginWall: false,
+                            hasSubmit: true,
+                        },
+                        url: "https://jobs.lever.co/acme/10001/apply",
+                        pageTitle: "",
+                    } as T;
+                case "AP_FILL": {
+                    fills.push(text);
+                    const ids = [...text.matchAll(/"id":"(\w+)"/g)].map(
+                        (match) => match[1]
+                    );
+                    return {outcome: {filled: ids, failed: []}} as T;
+                }
+                case "AP_SUBMIT":
+                    if (script.submitHangs) {
+                        throw new Error("The page didn't answer");
+                    }
+                    return {clicked: true} as T;
+                case "AP_STATE":
+                    return at(script.states, states++) as T;
+                default:
+                    return {marked: 1, clicked: false} as T;
+            }
+        },
+    };
+    return {page, scripts, fills};
+};
+
+const THANKS = {
+    url: "https://jobs.lever.co/acme/10001/thanks",
+    text: "Thanks",
+    challenge: false,
+    formShown: false,
 };
 
 const resume: ResumeDraft = {
@@ -291,8 +355,10 @@ describe("ScoutRun", () => {
         const asked = events.flatMap((e) =>
             e.type === "questions" ? e.questions : []
         );
+        // Filed for the role's place: "no sponsorship" for a remote role
+        // is never reused for one abroad.
         expect(new Set(asked.map((q) => q.key))).toEqual(
-            new Set(["sponsorship"])
+            new Set(["sponsorship@remote"])
         );
         const waiting = new Map<string, Application>();
         const drafts: Record<string, Drafts> = {};
@@ -303,12 +369,19 @@ describe("ScoutRun", () => {
         }
         expect(
             [...waiting.values()].map((app) => app.handoff?.waitingFor)
-        ).toEqual([["sponsorship"], ["sponsorship"]]);
+        ).toEqual([["sponsorship@remote"], ["sponsorship@remote"]]);
         expect(page.scripts).not.toContain("AP_SUBMIT");
 
         // The person answers once, in the sheet, worded as the form asked it.
-        memory = remember(memory, asked[0].question, "No");
-        expect(memory.sponsorship?.answer).toBe("No");
+        memory = remember(
+            memory,
+            asked[0].question,
+            "No",
+            Date.now(),
+            "person",
+            asked[0].key
+        );
+        expect(memory["sponsorship@remote"]?.answer).toBe("No");
 
         const resumed: ScoutEvent[] = [];
         await new ScoutRun(
@@ -567,5 +640,242 @@ describe("ScoutRun", () => {
             controller.signal
         );
         expect(phases.at(-1)).toBe("stopped");
+    });
+});
+
+/** Folds a run's events into milestones the way the app's event handler does. */
+const milestonesFrom = (events: readonly ScoutEvent[]) => {
+    const known = new Map<string, Application>();
+    const waitingKeys = new Set<string>();
+    const out: Milestone[] = [];
+    for (const event of events) {
+        const previous =
+            event.type === "application"
+                ? known.get(event.application.id)
+                : undefined;
+        out.push(...milestonesOf(event, {previous, waitingKeys}));
+        if (event.type === "application")
+            known.set(event.application.id, event.application);
+        if (event.type === "questions")
+            for (const question of event.questions)
+                waitingKeys.add(question.key);
+    }
+    return out.map((milestone) =>
+        milestone.type === "judged"
+            ? `judged:${milestone.fit}`
+            : milestone.type === "handed-over"
+              ? `handed-over:${milestone.situation}`
+              : milestone.type
+    );
+};
+
+describe("ScoutRun milestones", () => {
+    it("judges a good fit once and calls it sent only on the confirmation", async () => {
+        const {events} = await runWith();
+        expect(milestonesFrom(events)).toEqual(["judged:match", "sent"]);
+    });
+
+    it("hands the filled application over on the web, never as sent", async () => {
+        const {events} = await runWith({}, {canSubmit: false});
+        expect(milestonesFrom(events)).toEqual([
+            "judged:match",
+            "handed-over:ready-elsewhere",
+        ]);
+    });
+
+    it("passes over a skip without anything else", async () => {
+        const {events} = await runWith({verdict: "skip"});
+        expect(milestonesFrom(events)).toEqual(["judged:pass"]);
+    });
+
+    it("asks a new question once and hands the application over for it", async () => {
+        const {events} = await runWith({verdict: "stretch"});
+        expect(milestonesFrom(events)).toEqual([
+            "judged:stretch",
+            "asked",
+            "handed-over:needs-answers",
+        ]);
+    });
+});
+
+describe("ScoutRun, sending without the person", () => {
+    const VISA: FormField = {
+        id: "f3",
+        kind: "text",
+        label: "Which visa do you hold?",
+        name: "visa",
+        required: true,
+    };
+    const modelAnswers = {
+        answer: async (fields: readonly FormField[]) => ({
+            steps: fields.map((field) => ({id: field.id, value: "None"})),
+            open: [],
+            sources: [],
+            learned: [],
+        }),
+    };
+
+    it("answers a question an earlier answer revealed, then sends", async () => {
+        const page = scriptedPage({
+            scans: [SIMPLE_FORM, [...SIMPLE_FORM, VISA]],
+            states: [THANKS],
+        });
+        const {apps} = await runWith({page: page.page, ...modelAnswers});
+        expect(apps[0].status).toBe("sent");
+        expect(page.fills).toHaveLength(2);
+        expect(page.fills[1]).toContain('"id":"f3"');
+        expect(
+            page.scripts.filter((type) => type === "AP_SUBMIT")
+        ).toHaveLength(1);
+    });
+
+    it("asks the person only when no source settles the revealed question", async () => {
+        const page = scriptedPage({
+            scans: [SIMPLE_FORM, [...SIMPLE_FORM, VISA]],
+            states: [THANKS],
+        });
+        const {apps, events} = await runWith({page: page.page});
+        expect(apps[0].handoff?.reason).toBe("questions");
+        expect(
+            events.flatMap((e) => (e.type === "questions" ? e.questions : []))
+        ).toEqual([
+            expect.objectContaining({question: "Which visa do you hold?"}),
+        ]);
+        expect(page.scripts).not.toContain("AP_SUBMIT");
+    });
+
+    it("fixes a field the form refused after Send, and sends once more", async () => {
+        const refused = SIMPLE_FORM.map((field) =>
+            field.id === "f1"
+                ? {...field, answered: false, invalid: true}
+                : field
+        );
+        const error = {
+            url: "https://jobs.lever.co/acme/10001/apply",
+            text: "Full name is required",
+            challenge: false,
+            formErrors: 1,
+            alerts: ["Full name is required"],
+            formShown: true,
+        };
+        const page = scriptedPage({
+            scans: [SIMPLE_FORM, SIMPLE_FORM, refused],
+            states: [error, error, THANKS],
+        });
+        const {apps} = await runWith({page: page.page});
+        expect(apps[0].status).toBe("sent");
+        expect(
+            page.scripts.filter((type) => type === "AP_SUBMIT")
+        ).toHaveLength(2);
+        expect(page.fills.at(-1)).toContain('"id":"f1"');
+    });
+
+    it("reads the page when Send never answers, instead of failing", async () => {
+        const page = scriptedPage({
+            scans: [SIMPLE_FORM],
+            states: [THANKS],
+            submitHangs: true,
+        });
+        const {apps} = await runWith({page: page.page});
+        expect(apps[0].status).toBe("sent");
+    });
+
+    it("takes a receipt in the employer's own words, quoted from the page", async () => {
+        const page = scriptedPage({
+            scans: [SIMPLE_FORM],
+            states: [
+                {
+                    url: "https://jobs.lever.co/acme/10001/apply",
+                    text: "Listo. Acme ya tiene tus datos para el puesto.",
+                    challenge: false,
+                    formShown: false,
+                },
+            ],
+        });
+        const read: string[] = [];
+        const {apps} = await runWith({
+            page: page.page,
+            receipt: async (text) => {
+                read.push(text);
+                return "Acme ya tiene tus datos para el puesto.";
+            },
+        });
+        expect(read).toHaveLength(1);
+        expect(apps[0].status).toBe("sent");
+    });
+
+    it("never reads a receipt while the form is still on screen", async () => {
+        const page = scriptedPage({
+            scans: [SIMPLE_FORM],
+            states: [
+                {
+                    url: "https://jobs.lever.co/acme/10001/apply",
+                    text: "Submit application",
+                    challenge: false,
+                    formShown: true,
+                },
+            ],
+        });
+        const receipt = jest.fn(async () => "Submit application");
+        const {apps} = await runWith({page: page.page, receipt});
+        expect(receipt).not.toHaveBeenCalled();
+        expect(apps[0].handoff?.reason).toBe("unconfirmed");
+    });
+});
+
+describe("ScoutRun, sending again what never confirmed", () => {
+    it("sends an unconfirmed application again when the person says so", async () => {
+        const unconfirmed: Application = {
+            id: "https://jobs.lever.co/acme/10001",
+            posting: {
+                id: "https://jobs.lever.co/acme/10001",
+                board: "lever",
+                company: "Acme",
+                title: "React Native Engineer",
+                location: "Remote",
+                postingUrl: "https://jobs.lever.co/acme/10001",
+                applyUrl: "https://jobs.lever.co/acme/10001/apply",
+            },
+            status: "needs-you",
+            updatedAt: 1,
+            verdict: "apply",
+            matchPercentage: 82,
+            handoff: {
+                reason: "unconfirmed",
+                detail: "Send was pressed, but the page never confirmed it.",
+            },
+        } as Application;
+        const page = fakePage(SIMPLE_FORM);
+        const events: ScoutEvent[] = [];
+        await new ScoutRun(
+            ports({page: page.page}),
+            {...DEFAULT_SETTINGS, dwellMs: 0},
+            (e) => events.push(e),
+            [unconfirmed]
+        ).resumeWaiting(
+            [unconfirmed],
+            data,
+            {
+                [unconfirmed.id]: {
+                    resume,
+                    coverLetter: {
+                        fullName: "Ana Quispe",
+                        roleTitle: "React Native Engineer",
+                        company: "Acme",
+                        hiringManager: "Hiring Manager",
+                        intro: "Hi",
+                        bodyParagraphs: [],
+                        closing: "Thanks",
+                    },
+                    letterBy: undefined,
+                },
+            },
+            new AbortController().signal
+        );
+        const last = events
+            .flatMap((e) => (e.type === "application" ? [e.application] : []))
+            .at(-1);
+        expect(last?.status).toBe("sent");
+        expect(page.scripts).toContain("AP_SUBMIT");
     });
 });

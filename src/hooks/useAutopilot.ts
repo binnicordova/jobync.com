@@ -2,10 +2,12 @@ import {useAtom, useAtomValue, useSetAtom} from "jotai";
 import {useCallback, useMemo, useRef} from "react";
 import {Platform} from "react-native";
 import {answerWithModels} from "@/autopilot/application/answerQuestions";
+import {type Milestone, milestonesOf} from "@/autopilot/application/milestones";
 import {
     buildSearchPlan,
     draftCoverLetter,
 } from "@/autopilot/application/planAndWrite";
+import {readReceipt} from "@/autopilot/application/readReceipt";
 import {
     DEFAULT_SETTINGS,
     type Drafts,
@@ -16,6 +18,7 @@ import {
 } from "@/autopilot/application/scoutRun";
 import {type AnswerMemory, remember} from "@/autopilot/domain/answerMemory";
 import {type Application, answersArrived} from "@/autopilot/domain/application";
+import {situationOf, waitsOnPerson} from "@/autopilot/domain/situation";
 import {
     defaultStanding,
     homeCountry,
@@ -64,6 +67,12 @@ export const AUTOPILOT_SETTINGS: ScoutSettings = {
     canSubmit: Platform.OS !== "web",
 };
 
+/**
+ * Where opening an application took the person: its page in the browser,
+ * the answer sheet, or a new run (a fresh security code).
+ */
+export type OpenedIn = "page" | "sheet" | "run";
+
 /** Run again on its own when the last run is older than this. */
 export const AUTO_RUN_INTERVAL_MS = 12 * 60 * 60 * 1000;
 
@@ -81,11 +90,19 @@ type Browser = {
     inject: (script: string) => void;
 };
 
+type Options = {
+    /** Called with what just happened in a live run (never for stored data). */
+    readonly onMilestone?: (milestone: Milestone) => void;
+};
+
 /**
  * Wires the autopilot to the screen: its ports, its store, and the visible
  * browser it drives. The screen forwards onLoadEnd and onMessage to it.
  */
-export const useAutopilot = (browser: Browser) => {
+export const useAutopilot = (browser: Browser, options: Options = {}) => {
+    // Held in a ref so a new callback never rebuilds the ports or the run.
+    const milestoneRef = useRef(options.onMilestone);
+    milestoneRef.current = options.onMilestone;
     const [run, setRun] = useAtom(autopilotRunAtom);
     const setApplications = useSetAtom(applicationsAtom);
     const setDrafts = useSetAtom(applicationDraftsAtom);
@@ -191,13 +208,14 @@ export const useAutopilot = (browser: Browser) => {
             standing: () => standingRef.current,
             answer: (fields, context, signal) =>
                 answerWithModels(fields, context, signal),
+            receipt: (text, signal) => readReceipt(text, signal),
             sleep,
             now: Date.now,
         }),
         [driver]
     );
 
-    const onEvent = useCallback(
+    const applyEvent = useCallback(
         (event: ScoutEvent) => {
             switch (event.type) {
                 case "phase":
@@ -205,6 +223,7 @@ export const useAutopilot = (browser: Browser) => {
                         ...state,
                         phase: event.phase,
                         detail: event.detail,
+                        progress: event.progress ?? null,
                     }));
                     return;
                 case "plan":
@@ -294,7 +313,33 @@ export const useAutopilot = (browser: Browser) => {
         [setRun, setApplications, setDrafts, setWaiting, setMemory, setCodeWait]
     );
 
+    // Milestones are read against the state before the event lands.
+    const onEvent = useCallback(
+        (event: ScoutEvent) => {
+            const milestones = milestonesOf(event, {
+                previous:
+                    event.type === "application"
+                        ? mirrorRef.current.find(
+                              (app) => app.id === event.application.id
+                          )
+                        : undefined,
+                waitingKeys: new Set(Object.keys(waitingRef.current)),
+            });
+            applyEvent(event);
+            for (const milestone of milestones)
+                milestoneRef.current?.(milestone);
+        },
+        [applyEvent]
+    );
+
     const busy = isAutopilotBusy(run.phase);
+
+    // A run in progress holds the browser: answers given meanwhile are sent
+    // the moment it ends.
+    const answeredMidRunRef = useRef(false);
+    const resumeAnsweredRef = useRef<() => Promise<void>>(
+        async () => undefined
+    );
 
     const start = useCallback(async () => {
         if (controllerRef.current || !resumeData) return;
@@ -314,6 +359,10 @@ export const useAutopilot = (browser: Browser) => {
         } finally {
             controllerRef.current = null;
         }
+        if (answeredMidRunRef.current && !controller.signal.aborted) {
+            answeredMidRunRef.current = false;
+            await resumeAnsweredRef.current();
+        }
     }, [resumeData, applications, drafts, waiting, ports, onEvent, setLastRun]);
 
     /**
@@ -326,9 +375,7 @@ export const useAutopilot = (browser: Browser) => {
             ? mirrorRef.current
             : applications;
         const waitingApps = current.filter(
-            (app) =>
-                app.status === "needs-you" &&
-                app.handoff?.reason === "questions"
+            (app) => situationOf(app) === "needs-answers"
         );
         if (waitingApps.length === 0) return false;
         mirrorRef.current = current;
@@ -366,6 +413,38 @@ export const useAutopilot = (browser: Browser) => {
         [setStanding, setSetupOpen, retryWaiting, setLastRun]
     );
 
+    /** Sends every application whose questions all have answers now. */
+    const resumeAnswered = useCallback(async () => {
+        if (!resumeData || controllerRef.current) return;
+        const current = mirrorRef.current.length
+            ? mirrorRef.current
+            : applications;
+        const ready = current.filter((app) =>
+            answersArrived(app, (key) => Boolean(memoryRef.current[key]))
+        );
+        if (ready.length === 0) return;
+        mirrorRef.current = current;
+        draftsRef.current = {...drafts, ...draftsRef.current};
+        const controller = new AbortController();
+        controllerRef.current = controller;
+        try {
+            await new ScoutRun(
+                ports,
+                AUTOPILOT_SETTINGS,
+                onEvent,
+                current
+            ).resumeWaiting(
+                ready,
+                resumeData,
+                draftsRef.current,
+                controller.signal
+            );
+        } finally {
+            controllerRef.current = null;
+        }
+    }, [resumeData, applications, drafts, ports, onEvent]);
+    resumeAnsweredRef.current = resumeAnswered;
+
     /**
      * The person answered: remember it on the device, then send every
      * application that was waiting only for those answers. No more taps.
@@ -377,7 +456,14 @@ export const useAutopilot = (browser: Browser) => {
             for (const [key, answer] of Object.entries(answers)) {
                 const question = nextWaiting[key];
                 if (!question || !answer.trim()) continue;
-                nextMemory = remember(nextMemory, question.question, answer);
+                nextMemory = remember(
+                    nextMemory,
+                    question.question,
+                    answer,
+                    Date.now(),
+                    "person",
+                    key
+                );
                 delete nextWaiting[key];
             }
             memoryRef.current = nextMemory;
@@ -386,44 +472,13 @@ export const useAutopilot = (browser: Browser) => {
             setWaiting(nextWaiting);
             setSheetOpen(Object.keys(nextWaiting).length > 0);
 
-            if (!resumeData || controllerRef.current) return;
-            const current = mirrorRef.current.length
-                ? mirrorRef.current
-                : applications;
-            const ready = current.filter((app) =>
-                answersArrived(app, (key) => Boolean(nextMemory[key]))
-            );
-            if (ready.length === 0) return;
-            mirrorRef.current = current;
-            draftsRef.current = {...drafts, ...draftsRef.current};
-            const controller = new AbortController();
-            controllerRef.current = controller;
-            try {
-                await new ScoutRun(
-                    ports,
-                    AUTOPILOT_SETTINGS,
-                    onEvent,
-                    current
-                ).resumeWaiting(
-                    ready,
-                    resumeData,
-                    draftsRef.current,
-                    controller.signal
-                );
-            } finally {
-                controllerRef.current = null;
+            if (controllerRef.current) {
+                answeredMidRunRef.current = true;
+                return;
             }
+            await resumeAnswered();
         },
-        [
-            resumeData,
-            applications,
-            drafts,
-            ports,
-            onEvent,
-            setMemory,
-            setWaiting,
-            setSheetOpen,
-        ]
+        [setMemory, setWaiting, setSheetOpen, resumeAnswered]
     );
 
     const stop = useCallback(() => controllerRef.current?.abort(), []);
@@ -461,35 +516,9 @@ export const useAutopilot = (browser: Browser) => {
         [drafts, resumeData, ports, applications]
     );
 
-    return {
-        run,
-        busy,
-        applications,
-        start,
-        stop,
-        prefill,
-        memory,
-        standing: effectiveStanding,
-        standingComplete: isStandingComplete(effectiveStanding),
-        setupOpen,
-        openSetup: () => setSetupOpen(true),
-        closeSetup: () => setSetupOpen(false),
-        saveStanding,
-        homeCountry: resumeData
-            ? homeCountry(resumeData.profile.location)
-            : null,
-        waitingQuestions: Object.values(waiting),
-        codeWait,
-        codeReaderAvailable: Boolean(VerificationCodes),
-        codeReaderOn: Boolean(VerificationCodes?.hasAccess()),
-        allowCodeReading: () => VerificationCodes?.openAccessSettings(),
-        submitCode: (code: string) => {
-            pastedCodeRef.current = {
-                code: code.replace(/\s|-/g, ""),
-                at: Date.now(),
-            };
-        },
-        retry: async (application: Application) => {
+    /** Sends one handed-over application again (a fresh code is read). */
+    const retry = useCallback(
+        async (application: Application) => {
             if (!resumeData || controllerRef.current) return;
             const controller = new AbortController();
             controllerRef.current = controller;
@@ -513,6 +542,67 @@ export const useAutopilot = (browser: Browser) => {
                 controllerRef.current = null;
             }
         },
+        [resumeData, applications, drafts, ports, onEvent]
+    );
+
+    /**
+     * What opening an application means, wherever it is opened from: the
+     * queue's row or the companion. Read from its situation, once.
+     */
+    const open = useCallback(
+        (application: Application): OpenedIn => {
+            const situation = situationOf(application);
+            if (situation === "send-again") {
+                void retry(application);
+                return "run";
+            }
+            // Questions still waiting: ask them. All answered: open the form.
+            if (
+                situation === "needs-answers" &&
+                Object.values(waitingRef.current).some((question) =>
+                    question.applicationIds.includes(application.id)
+                )
+            ) {
+                setSheetOpen(true);
+                return "sheet";
+            }
+            if (waitsOnPerson(situation) || situation === "rehearsed") {
+                void prefill(application);
+            } else {
+                browserRef.current.navigate(application.posting.postingUrl);
+            }
+            return "page";
+        },
+        [retry, prefill, setSheetOpen]
+    );
+
+    return {
+        run,
+        busy,
+        applications,
+        start,
+        stop,
+        prefill,
+        memory,
+        standing: effectiveStanding,
+        standingComplete: isStandingComplete(effectiveStanding),
+        setupOpen,
+        openSetup: () => setSetupOpen(true),
+        closeSetup: () => setSetupOpen(false),
+        saveStanding,
+        homeCountry: resumeData
+            ? homeCountry(resumeData.profile.location)
+            : null,
+        waitingQuestions: Object.values(waiting),
+        codeWait,
+        submitCode: (code: string) => {
+            pastedCodeRef.current = {
+                code: code.replace(/\s|-/g, ""),
+                at: Date.now(),
+            };
+        },
+        retry,
+        open,
         sheetOpen,
         openSheet: () => setSheetOpen(true),
         closeSheet: () => setSheetOpen(false),

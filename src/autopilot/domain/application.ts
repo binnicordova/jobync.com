@@ -45,10 +45,10 @@ export type HandoffReason =
     /** The form was sent but the page never confirmed it. */
     | "unconfirmed"
     /**
-     * The site turned away the automatic send ("There was an error
-     * processing your application"): its anti-bot check. Jobync never tries
-     * to get around that; the person opens the filled form and presses
-     * Submit themselves.
+     * The person opens the filled form and presses Submit themselves: the
+     * site turned away the automatic send ("There was an error processing
+     * your application", its anti-bot check, which Jobync never tries to get
+     * around), or a typed field wouldn't take what the resume says.
      */
     | "finish"
     /** The application system sent a security code that didn't arrive in time. */
@@ -320,6 +320,23 @@ export const resumeWithAnswers = (
     ) {
         throw new ApplicationRuleError(
             "Only an application waiting for answers can resume"
+        );
+    }
+    return move(application, "submitting", {handoff: undefined}, now);
+};
+
+/**
+ * The person found no confirmation email: send the unconfirmed application
+ * again. Only on their word, never on the autopilot's own, since it may
+ * have gone through.
+ */
+export const sendAgain = (application: Application, now = Date.now()) => {
+    if (
+        application.status !== "needs-you" ||
+        application.handoff?.reason !== "unconfirmed"
+    ) {
+        throw new ApplicationRuleError(
+            "Only an unconfirmed application can be sent again"
         );
     }
     return move(application, "submitting", {handoff: undefined}, now);

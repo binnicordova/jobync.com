@@ -1,26 +1,24 @@
 import {StyleSheet} from "react-native";
-import {RADIUS} from "@/theme/border";
-import {FONT_FAMILY, FONT_SIZE} from "@/theme/fonts";
 import {SPACING} from "@/theme/spacing";
-
-const BUTTON_HEIGHT = 48;
+import {TYPE} from "@/theme/type";
 
 export const styles = StyleSheet.create({
-    container: {
-        width: "100%",
-        paddingHorizontal: SPACING[9],
-        paddingVertical: SPACING[2],
-        alignSelf: "flex-start",
-        borderRadius: RADIUS[5],
-        height: BUTTON_HEIGHT,
+    filled: {
+        alignSelf: "stretch",
+        minHeight: 50,
+        borderRadius: 14,
+        paddingHorizontal: SPACING[5],
         alignItems: "center",
         justifyContent: "center",
     },
-    text: {
-        fontSize: FONT_SIZE[2],
-        fontFamily: FONT_FAMILY.LATO_BOLD,
+    plain: {
+        minHeight: 44,
+        paddingHorizontal: SPACING[3],
+        alignItems: "center",
+        justifyContent: "center",
     },
-    disabled: {
-        opacity: 0.5,
-    },
+    filledText: {...TYPE.headline, color: "#ffffff"},
+    plainText: TYPE.body,
+    pressed: {opacity: 0.7, transform: [{scale: 0.97}]},
+    disabled: {opacity: 0.35},
 });
