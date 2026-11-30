@@ -21,11 +21,29 @@ export type TaskProfile = {
  * - profile-extraction: the resume is personal data, so keep it on the device when
  *   it fits; long resumes go to the cloud.
  * - document-generation: long context and careful writing, so cloud only.
+ * - search-plan: the profile in, a few job titles out; small enough for the
+ *   device, and it keeps the resume local.
+ * - cover-letter: one page from the profile and one posting fits the device's
+ *   window, so the letter is written locally; the tailored resume, which
+ *   doesn't fit, stays in document-generation.
+ * - form-answer: maps the person's saved answers (visa, salary, consent) onto
+ *   a new form's question. Personal data, so the device only: without a
+ *   local model the question is asked instead of sent to the cloud.
+ * - form-essay: "Why do you want to work here?", written from the profile and
+ *   the posting. Device first; nothing personal beyond the resume.
+ * - form-fact: questions the resume answers (years of experience, languages,
+ *   a skill's level). Device first; the cloud already reads the resume for
+ *   tailoring, so it may answer these too. Saved answers are never sent.
  */
 export const TASK_PROFILES: Record<InferenceTask, TaskProfile> = {
     "job-triage": {preferOnDevice: true, allowCloudFallback: true},
     "profile-extraction": {preferOnDevice: true, allowCloudFallback: true},
     "document-generation": {preferOnDevice: false, allowCloudFallback: true},
+    "search-plan": {preferOnDevice: true, allowCloudFallback: true},
+    "cover-letter": {preferOnDevice: true, allowCloudFallback: true},
+    "form-answer": {preferOnDevice: true, allowCloudFallback: false},
+    "form-essay": {preferOnDevice: true, allowCloudFallback: true},
+    "form-fact": {preferOnDevice: true, allowCloudFallback: true},
 };
 
 /**

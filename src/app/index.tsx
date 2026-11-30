@@ -12,14 +12,20 @@ import {buildExtractionScript} from "@/browser/jobExtractionScript";
 import {isJobPostingUrl, toNavigableUrl} from "@/browser/jobPage";
 import {SEARCH_ENGINE} from "@/browser/searchEngine";
 import {AnalyzeJobButton} from "@/components/AnalyzeJobButton/AnalyzeJobButton";
+import {AnswerOnceSheet} from "@/components/AnswerOnceSheet/AnswerOnceSheet";
+import {AutopilotPanel} from "@/components/AutopilotPanel/AutopilotPanel";
 import {Icon} from "@/components/Icon/Icon";
 import {JobBottomSheet} from "@/components/JobBottomSheet/JobBottomSheet";
 import {ResumeSetupSheet} from "@/components/ResumeSetupSheet/ResumeSetupSheet";
+import {SetupAnswersSheet} from "@/components/SetupAnswersSheet/SetupAnswersSheet";
 import {TouchableWrapper} from "@/components/TouchableWrapper/TouchableWrapper";
 import {useAnalyzeJob} from "@/hooks/useAnalyzeJob";
+import {AUTO_RUN_INTERVAL_MS, useAutopilot} from "@/hooks/useAutopilot";
 import {useAutoTriage} from "@/hooks/useAutoTriage";
 import {useResumeProfileGate} from "@/hooks/useResumeProfileGate";
+import {lastAutopilotRunAtom} from "@/stores/autopilotStore";
 import {jobPhaseAtom} from "@/stores/jobAnalysisStore";
+import {userHasResumeProfileAtom} from "@/stores/user";
 import {theme} from "@/theme/colors";
 import {FONT_FAMILY} from "@/theme/fonts";
 import {SPACING} from "@/theme/spacing";
@@ -65,6 +71,56 @@ const HomeScreen = () => {
         useResumeProfileGate();
     const autoTriage = useAutoTriage();
 
+    // The autopilot drives this same browser, so you watch every step.
+    const pageUrlRef = useRef(HOME_URL);
+    const navigate = (url: string) => {
+        if (url === pageUrlRef.current) {
+            browserRef.current?.reload();
+            return;
+        }
+        pageUrlRef.current = url;
+        setPageUrl(url);
+        setInputUrl(url);
+    };
+    const autopilot = useAutopilot({
+        navigate,
+        inject: (script) => browserRef.current?.injectJavaScript(script),
+    });
+    const hasProfile = useAtomValue(userHasResumeProfileAtom);
+    const lastRun = useAtomValue(lastAutopilotRunAtom);
+    const [panelCollapsed, setPanelCollapsed] = useState(false);
+    // The web renders on the server first, where the saved queue isn't
+    // readable; showing it only after mount keeps hydration consistent.
+    const [mounted, setMounted] = useState(false);
+    useEffect(() => setMounted(true), []);
+    const showPanel =
+        mounted &&
+        (autopilot.busy ||
+            autopilot.run.phase !== "idle" ||
+            autopilot.applications.length > 0);
+
+    // First launch: the resume is the only thing Jobync ever asks for.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: once, on launch
+    useEffect(() => {
+        if (!hasProfile) requireProfile(() => undefined);
+    }, []);
+
+    // With a resume, the autopilot runs on its own: right after the import,
+    // then again when the last run is half a day old.
+    const startAutopilot = autopilot.start;
+    useEffect(() => {
+        if (!hasProfile || autopilot.busy) return;
+        if (autopilot.run.phase !== "idle") return;
+        if (Date.now() - lastRun < AUTO_RUN_INTERVAL_MS) return;
+        void startAutopilot();
+    }, [
+        hasProfile,
+        lastRun,
+        autopilot.busy,
+        autopilot.run.phase,
+        startAutopilot,
+    ]);
+
     const currentUrl = navState?.url ?? HOME_URL;
 
     const clearExtractionTimeout = () => {
@@ -90,8 +146,7 @@ const HomeScreen = () => {
     const handleUrlSubmit = () => {
         const targetUrl = toNavigableUrl(inputUrl, SEARCH_ENGINE.query);
         if (!targetUrl) return;
-        setInputUrl(targetUrl);
-        setPageUrl(targetUrl);
+        navigate(targetUrl);
     };
 
     const readPage = (purpose: "manual" | "auto") => {
@@ -105,6 +160,10 @@ const HomeScreen = () => {
     /** A job page finished loading: triage it on the device if that's free. */
     const handleLoadEnd = () => {
         setLoading(false);
+        autopilot.onLoadEnd();
+        // While the autopilot runs, it does the reading; the device model
+        // serves one request at a time.
+        if (autopilot.busy) return;
         if (isJobPostingUrl(currentUrl) && autoTriage.wants(currentUrl)) {
             readPage("auto");
         }
@@ -137,6 +196,7 @@ const HomeScreen = () => {
     };
 
     const handlePageMessage = (data: string) => {
+        if (autopilot.onMessage(data)) return;
         try {
             const message = JSON.parse(data) as
                 | JobContentMessage
@@ -186,7 +246,11 @@ const HomeScreen = () => {
     };
 
     // Show FAB only when a job is detected and the sheet isn't open/analyzing
-    const showFab = jobDetected && (phase === "idle" || phase === "detected");
+    const showFab =
+        jobDetected &&
+        (phase === "idle" || phase === "detected") &&
+        !autopilot.busy &&
+        (!showPanel || panelCollapsed);
 
     return (
         <View style={[screenStyles.root, {backgroundColor: background}]}>
@@ -275,8 +339,73 @@ const HomeScreen = () => {
                 <AnalyzeJobButton
                     onPress={handleAnalyze}
                     busy={isExtracting}
-                    bottom={insets.bottom + SPACING[5]}
+                    bottom={insets.bottom + (showPanel ? 72 : SPACING[5])}
                     verdict={autoTriage.verdictFor(currentUrl)}
+                />
+            )}
+
+            {/* ── Autopilot queue, under the page it is reading ───────── */}
+            {showPanel && (
+                <AutopilotPanel
+                    run={autopilot.run}
+                    busy={autopilot.busy}
+                    applications={autopilot.applications}
+                    bottomInset={insets.bottom}
+                    canSubmit={autopilot.canSubmit}
+                    rehearsal={autopilot.mode === "rehearse"}
+                    collapsed={panelCollapsed}
+                    waitingAnswers={autopilot.waitingQuestions.length}
+                    waitingApplications={
+                        new Set(
+                            autopilot.waitingQuestions.flatMap(
+                                (question) => question.applicationIds
+                            )
+                        ).size
+                    }
+                    onAnswer={autopilot.openSheet}
+                    onEditAnswers={autopilot.openSetup}
+                    codeWait={autopilot.codeWait}
+                    codeReaderAvailable={autopilot.codeReaderAvailable}
+                    codeReaderOn={autopilot.codeReaderOn}
+                    onAllowCodeReading={autopilot.allowCodeReading}
+                    onSubmitCode={autopilot.submitCode}
+                    onToggle={() => setPanelCollapsed((value) => !value)}
+                    onStop={autopilot.stop}
+                    onStart={() => void autopilot.start()}
+                    onOpen={(application) => {
+                        const reason = application.handoff?.reason;
+                        if (reason === "code") {
+                            // Send it again: a fresh code arrives and is read.
+                            void autopilot.retry(application);
+                        } else if (reason === "questions") {
+                            autopilot.openSheet();
+                        } else if (application.status === "needs-you") {
+                            void autopilot.prefill(application);
+                        } else {
+                            navigate(application.posting.postingUrl);
+                        }
+                    }}
+                />
+            )}
+
+            {/* ── Setup: what every form asks, answered once ──────────── */}
+            {mounted && (
+                <SetupAnswersSheet
+                    visible={autopilot.setupOpen}
+                    initial={autopilot.standing}
+                    homeCountry={autopilot.homeCountry}
+                    onSave={autopilot.saveStanding}
+                    onClose={autopilot.closeSetup}
+                />
+            )}
+
+            {/* ── Answers the autopilot needs, asked once ─────────────── */}
+            {mounted && (
+                <AnswerOnceSheet
+                    visible={autopilot.sheetOpen}
+                    questions={autopilot.waitingQuestions}
+                    onSave={(answers) => void autopilot.saveAnswers(answers)}
+                    onClose={autopilot.closeSheet}
                 />
             )}
 

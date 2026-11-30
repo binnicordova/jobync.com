@@ -1,0 +1,7 @@
+{
+    "name": "verification-codes",
+    "version": "0.1.0",
+    "private": true,
+    "description": "Reads application verification codes from notifications (Gmail, SMS, WhatsApp) on Android, with the person's notification-access permission.",
+    "main": "index.ts"
+}

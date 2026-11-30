@@ -1,5 +1,6 @@
 import {useAtomValue, useSetAtom} from "jotai";
 import {useRef, useState} from "react";
+import {hybridInference} from "@/ai";
 import {extractCandidateProfile} from "@/career/application/extractCandidateProfile";
 import {importResumeFromPdf} from "@/career/application/importResumeFromPdf";
 import {pickResumeFile} from "@/career/infrastructure/pickResumeFile";
@@ -36,6 +37,9 @@ export const useResumeProfileGate = () => {
 
     const onPickResume = async () => {
         if (step) return;
+        // Inside the tap: Chrome only starts its model download from a gesture,
+        // and the autopilot that follows this import runs on that model.
+        hybridInference.prepareOnDevice();
 
         let resume: Awaited<ReturnType<typeof importResumeFromPdf>>;
         try {
