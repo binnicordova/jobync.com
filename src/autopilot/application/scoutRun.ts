@@ -23,12 +23,13 @@ import {
     recordLetter,
     resumeWithAnswers,
     STRETCH_QUESTION,
+    sendAgain,
     startReading,
     startSubmitting,
 } from "../domain/application";
 import {DEFAULT_WEEKLY_BUDGET, remainingBudget} from "../domain/budget";
 import {eligibilityGate, languageGate} from "../domain/eligibilityGate";
-import type {FormField} from "../domain/formFill";
+import type {FillStep, FormField} from "../domain/formFill";
 import {applicantFacts, type DocumentKind, planFill} from "../domain/formFill";
 import {type BoardRef, dedupeLeads, type Lead} from "../domain/lead";
 import {guardPosting} from "../domain/postingGuard";
@@ -45,6 +46,7 @@ import {
     decideSubmit,
     type FillOutcome,
     type FormScan,
+    isAskable,
     isConfirmationPage,
     pageMatchesPosting,
     type SubmitMode,
@@ -117,6 +119,15 @@ export type ScoutPorts = {
         hints: readonly string[];
         signal: AbortSignal;
     }) => Promise<string | null>;
+    /**
+     * Reads the page after Submit for a receipt in the employer's own words
+     * (another language, unusual wording): a sentence quoted from the page,
+     * or null. Optional; without it only the fixed phrases count.
+     */
+    readonly receipt?: (
+        pageText: string,
+        signal: AbortSignal
+    ) => Promise<string | null>;
     /** Device model for paraphrased questions; writes "why us" answers. */
     readonly answer: (
         fields: readonly FormField[],
@@ -157,11 +168,15 @@ export type RunPhase =
     | "stopped"
     | "failed";
 
+/** How far a run is through the postings it found. */
+export type RunProgress = {readonly done: number; readonly total: number};
+
 export type ScoutEvent =
     | {
           readonly type: "phase";
           readonly phase: RunPhase;
           readonly detail: string;
+          readonly progress?: RunProgress;
       }
     | {
           readonly type: "plan";
@@ -213,6 +228,32 @@ const stretchPolicy = (
 
 const SUBMIT_CONFIRM_ATTEMPTS = 8;
 
+/** Times the form is read again for questions earlier answers revealed. */
+const FOLLOW_UP_ROUNDS = 2;
+
+/** Later results win: a field that failed and then took counts as filled. */
+const mergeOutcomes = (first: FillOutcome, next: FillOutcome): FillOutcome => ({
+    filled: [
+        ...new Set([
+            ...first.filled.filter((id) => !next.failed.includes(id)),
+            ...next.filled,
+        ]),
+    ],
+    failed: [
+        ...new Set([
+            ...first.failed.filter((id) => !next.filled.includes(id)),
+            ...next.failed,
+        ]),
+    ],
+});
+
+/** Long enough for lists that load as you type: a few seconds each. */
+const fillTimeout = (steps: readonly FillStep[]) =>
+    Math.min(
+        90_000,
+        17_000 + 2_500 * steps.filter((step) => "choose" in step).length
+    );
+
 /**
  * Application service: one autopilot run, after ai-job-search's
  * /scrape → /rank → /apply pipeline, with every judgement made on the device
@@ -262,11 +303,15 @@ export class ScoutRun {
                 this.check(signal);
                 this.phase(
                     "reading",
-                    `Posting ${index + 1} of ${leads.length}: ${lead.title} at ${lead.company}`
+                    `Posting ${index + 1} of ${leads.length}: ${lead.title} at ${lead.company}`,
+                    {done: index, total: leads.length}
                 );
                 await this.process(lead, data, signal);
             }
-            this.phase("done", this.summary());
+            this.phase("done", this.summary(), {
+                done: leads.length,
+                total: leads.length,
+            });
         } catch (error) {
             if (error instanceof Stopped || signal.aborted) {
                 this.phase("stopped", "Stopped. Nothing else will be sent.");
@@ -313,6 +358,7 @@ export class ScoutRun {
             {
                 company: application.posting.company,
                 resumeText: data.resumeText,
+                place: application.posting.location,
             }
         );
         await this.fill(
@@ -342,8 +388,12 @@ export class ScoutRun {
                     "reading",
                     `Sending with your answers ${index + 1} of ${ready.length}: ${waitingApp.posting.title} at ${waitingApp.posting.company}`
                 );
+                // An unconfirmed one comes here only when the person said
+                // to send it again; the rest waited for answers or a code.
                 let app = this.save(
-                    resumeWithAnswers(waitingApp, this.ports.now())
+                    waitingApp.handoff?.reason === "unconfirmed"
+                        ? sendAgain(waitingApp, this.ports.now())
+                        : resumeWithAnswers(waitingApp, this.ports.now())
                 );
                 if (
                     app.verdict === "stretch" &&
@@ -635,116 +685,68 @@ export class ScoutRun {
         const blocked = decideBeforeFill(scan);
         if (blocked && !blocked.submit) return {handoff: blocked.handoff};
 
-        const facts = applicantFacts(
-            data.profile,
-            data.resumeText,
-            coverLetterAsText(drafts.coverLetter)
+        const first = await this.answerFields(
+            scan.fields,
+            app,
+            data,
+            drafts,
+            postingText,
+            signal
         );
-        const plan = planFill(scan.fields, facts);
+        if (first.open.length > 0) return this.ask(app, first.open);
+        let steps = first.steps;
+        let fields: readonly FormField[] = scan.fields;
+        let outcome = await this.fill(steps, drafts);
+        this.check(signal);
 
-        // What the resume didn't answer: saved answers first (by rule), then
-        // the device's model, then the person, once.
-        const memory = this.ports.memory();
-        const standing = this.ports.standing();
-        // Setup answers first (authorization for this posting's country,
-        // salary, notices...), then saved answers by rule.
-        const settled = answerFromStanding(
-            [...plan.unanswered, ...(plan.optional ?? [])],
-            standing,
-            {
-                postingLocation: app.posting.location,
+        // An answer can reveal a question ("If yes, which visa?"): read the
+        // form again and answer what appeared, until nothing new does.
+        for (let round = 0; round < FOLLOW_UP_ROUNDS; round++) {
+            const again = await this.rescan(fields, signal);
+            const known = new Set(fields.map((field) => field.id));
+            const fresh = (again?.fields ?? []).filter(
+                (field) => !known.has(field.id)
+            );
+            if (fresh.length === 0) break;
+            fields = [...fields, ...fresh];
+            const more = await this.answerFields(
+                fresh,
+                app,
+                data,
+                drafts,
                 postingText,
-                fullName: data.profile.fullName,
-            }
-        );
-        const remembered = answerFromMemory(settled.unresolved, memory, {
-            company: app.posting.company,
-            resumeText: data.resumeText,
-        });
-        const known = {
-            steps: [...settled.steps, ...remembered.steps],
-            unresolved: remembered.unresolved,
-        };
-        const stillRequired = known.unresolved.filter(
-            (field) => field.required
-        );
-        const models =
-            stillRequired.length > 0
-                ? await this.ports.answer(
-                      stillRequired,
-                      {
-                          memory,
-                          profile: data.profile,
-                          resumeText: data.resumeText,
-                          company: app.posting.company,
-                          title: app.posting.title,
-                          posting: postingText,
-                          coverLetter: coverLetterAsText(drafts.coverLetter),
-                          facts: standingFacts(standing),
-                      },
-                      signal
-                  )
-                : {steps: [], open: [], sources: [], learned: []};
-        this.check(signal);
-        if (models.learned.length > 0) {
-            this.emit({type: "learned", answers: models.learned});
+                signal
+            );
+            if (more.open.length > 0) return this.ask(app, more.open);
+            if (more.steps.length === 0) break;
+            outcome = mergeOutcomes(
+                outcome,
+                await this.fill(more.steps, drafts)
+            );
+            steps = [...steps, ...more.steps];
+            this.check(signal);
         }
-
-        // Scores the resume doesn't have: "Not applicable", when allowed.
-        const lastResort = models.open.map((field) => ({
-            field,
-            step: notApplicableStep(field, standing),
-        }));
-        const stillOpen = lastResort
-            .filter((item) => !item.step)
-            .map((item) => item.field);
-        const fallbackSteps = lastResort.flatMap((item) =>
-            item.step ? [item.step] : []
-        );
-
-        if (stillOpen.length > 0) {
-            const questions = stillOpen.map(toPending);
-            this.emit({type: "questions", id: app.id, questions});
-            return {
-                handoff: {
-                    reason: "questions",
-                    detail: `Waiting for ${questions.length === 1 ? "one answer" : `${questions.length} answers`} you give once: ${questions
-                        .slice(0, 2)
-                        .map((question) => `"${question.question}"`)
-                        .join(", ")}${questions.length > 2 ? "…" : ""}`,
-                    waitingFor: questions.map((question) => question.key),
-                },
-            };
-        }
-
-        const steps = [
-            ...plan.steps,
-            ...known.steps,
-            ...models.steps,
-            ...fallbackSteps,
-        ];
-        const outcome = await this.fill(steps, drafts);
-        this.check(signal);
 
         const decision = decideSubmit(
             this.settings.mode,
             {steps, unanswered: []},
             outcome,
-            scan.fields
+            fields
         );
         if (!decision.submit) {
             // A field that wouldn't take Jobync's answer (a school missing
             // from the list): ask the person once; their answer is reused.
-            const refused = scan.fields.filter(
-                (field) => field.required && outcome.failed.includes(field.id)
+            const refused = fields.filter(
+                (field) =>
+                    field.required &&
+                    outcome.failed.includes(field.id) &&
+                    isAskable(field)
             );
             if (decision.handoff.reason === "questions" && refused.length > 0) {
-                const questions = refused.map(toPending);
-                this.emit({type: "questions", id: app.id, questions});
                 return {
                     handoff: {
                         ...decision.handoff,
-                        waitingFor: questions.map((question) => question.key),
+                        waitingFor: this.ask(app, refused).handoff.waitingFor,
                     },
                 };
             }
@@ -752,10 +754,15 @@ export class ScoutRun {
         }
 
         const submittedAt = this.ports.now();
-        await this.ports.page.run(buildSubmitScript);
+        // A page that moves on at once may never answer: not a failure, the
+        // checks below read what it shows.
+        await this.ports.page.run(buildSubmitScript).catch(() => null);
         let codeEntered = false;
+        let repaired = false;
         let lastAlerts: string[] = [];
         let lastText = "";
+        let pageText = "";
+        let formShown = true;
         for (let attempt = 0; attempt < SUBMIT_CONFIRM_ATTEMPTS; attempt++) {
             await this.ports.sleep(1500, signal);
             const state = await this.ports.page
@@ -766,10 +773,14 @@ export class ScoutRun {
                     codeRequested?: boolean;
                     formErrors?: number;
                     alerts?: string[];
+                    formShown?: boolean;
                 }>(buildStateScript)
                 .catch(() => null);
             if (!state) continue;
-            lastText = state.text.slice(0, 240);
+            // Its end: where a form's own message shows, not the description.
+            lastText = state.text.slice(-240);
+            pageText = state.text;
+            formShown = state.formShown ?? true;
             if (isConfirmationPage(state.url, state.text)) return {sent: true};
             // The system emailed (or texted) a security code and waits for it.
             if (state.codeRequested && !codeEntered) {
@@ -805,9 +816,29 @@ export class ScoutRun {
                 attempt = 0;
                 continue;
             }
-            // The form is still there and points at a field it refused.
+            // The form is still there and points at a field it refused: it
+            // was not sent. Answer those fields again and send once more.
             if ((state.formErrors ?? 0) > 0 && attempt >= 1) {
                 lastAlerts = state.alerts ?? [];
+                if (!repaired) {
+                    repaired = true;
+                    const fixed = await this.repair(
+                        app,
+                        fields,
+                        data,
+                        drafts,
+                        postingText,
+                        signal
+                    );
+                    if (fixed && "handoff" in fixed) return fixed;
+                    if (fixed) {
+                        await this.ports.page
+                            .run(buildSubmitScript)
+                            .catch(() => null);
+                        attempt = -1;
+                        continue;
+                    }
+                }
                 return {
                     handoff: {
                         reason: "questions",
@@ -857,14 +888,176 @@ export class ScoutRun {
                 },
             };
         }
+        // No fixed phrase matched: the employer may say it in other words or
+        // another language. A quote from the page, checked to be on it.
+        if (this.ports.receipt && !formShown && pageText) {
+            const quote = await this.ports
+                .receipt(pageText, signal)
+                .catch(() => null);
+            this.check(signal);
+            if (quote) return {sent: true};
+        }
         return {
             handoff: {
                 reason: "unconfirmed",
                 detail: lastAlerts.length
-                    ? `The form was sent; the page said: "${lastAlerts.join('", "')}". Check your email before sending again.`
-                    : `The form was sent but the page never confirmed it${lastText ? ` (it showed: "${lastText.slice(0, 160)}…")` : ""}. Check your email before sending again.`,
+                    ? `Send was pressed; the page said: "${lastAlerts.join('", "')}". Check your email before sending again.`
+                    : `Send was pressed, but the page never confirmed it${lastText ? ` (it showed: "${lastText.slice(0, 160)}…")` : ""}. Check your email before sending again.`,
             },
         };
+    }
+
+    /**
+     * Everything the run can answer for these fields, most trusted first:
+     * the resume by rule, the person's setup answers, their saved answers,
+     * then the models. What's left would mean inventing a fact about them.
+     */
+    private async answerFields(
+        fields: readonly FormField[],
+        app: Application,
+        data: UserResumeData,
+        drafts: Drafts,
+        postingText: string,
+        signal: AbortSignal
+    ): Promise<{steps: FillStep[]; open: FormField[]}> {
+        const letter = coverLetterAsText(drafts.coverLetter);
+        const facts = applicantFacts(data.profile, data.resumeText, letter);
+        const plan = planFill(fields, facts);
+        const memory = this.ports.memory();
+        const standing = this.ports.standing();
+        const place = app.posting.location;
+        const settled = answerFromStanding(
+            [...plan.unanswered, ...(plan.optional ?? [])],
+            standing,
+            {
+                postingLocation: place,
+                postingText,
+                fullName: data.profile.fullName,
+            }
+        );
+        const remembered = answerFromMemory(settled.unresolved, memory, {
+            company: app.posting.company,
+            resumeText: data.resumeText,
+            place,
+        });
+        // Optional fields nothing settles stay empty: never a question.
+        const stillRequired = remembered.unresolved.filter(
+            (field) => field.required
+        );
+        const models =
+            stillRequired.length > 0
+                ? await this.ports.answer(
+                      stillRequired,
+                      {
+                          memory,
+                          profile: data.profile,
+                          resumeText: data.resumeText,
+                          company: app.posting.company,
+                          title: app.posting.title,
+                          posting: postingText,
+                          coverLetter: letter,
+                          facts: standingFacts(standing, facts.location),
+                          place,
+                      },
+                      signal
+                  )
+                : {steps: [], open: [], sources: [], learned: []};
+        this.check(signal);
+        if (models.learned.length > 0) {
+            this.emit({type: "learned", answers: models.learned});
+        }
+        // Scores the resume doesn't have: "Not applicable", when allowed.
+        const open: FormField[] = [];
+        const fallback: FillStep[] = [];
+        for (const field of models.open) {
+            const step = notApplicableStep(field, standing);
+            if (step) fallback.push(step);
+            else open.push(field);
+        }
+        return {
+            steps: [
+                ...plan.steps,
+                ...settled.steps,
+                ...remembered.steps,
+                ...models.steps,
+                ...fallback,
+            ],
+            open,
+        };
+    }
+
+    /** Asks the person, once, what only they can answer. */
+    private ask(
+        app: Application,
+        fields: readonly FormField[]
+    ): {handoff: Handoff} {
+        const questions = fields.map((field) =>
+            toPending(field, app.posting.location)
+        );
+        this.emit({type: "questions", id: app.id, questions});
+        return {
+            handoff: {
+                reason: "questions",
+                detail: `Waiting for ${questions.length === 1 ? "one answer" : `${questions.length} answers`} you give once: ${questions
+                    .slice(0, 2)
+                    .map((question) => `"${question.question}"`)
+                    .join(", ")}${questions.length > 2 ? "…" : ""}`,
+                waitingFor: questions.map((question) => question.key),
+            },
+        };
+    }
+
+    /** Reads the form once more, without reopening lists it already read. */
+    private async rescan(
+        known: readonly FormField[],
+        signal: AbortSignal
+    ): Promise<FormScan | null> {
+        await this.ports.sleep(600, signal);
+        const ids = known.map((field) => field.id);
+        const reply = await this.ports.page
+            .run<{scan: FormScan}>((id) => buildScanScript(id, ids))
+            .catch(() => null);
+        return reply?.scan ?? null;
+    }
+
+    /**
+     * After a refused send: the required fields the form now marks wrong or
+     * empty, answered and filled again. Null when there is nothing to fix.
+     */
+    private async repair(
+        app: Application,
+        fields: readonly FormField[],
+        data: UserResumeData,
+        drafts: Drafts,
+        postingText: string,
+        signal: AbortSignal
+    ): Promise<{fixed: true} | {handoff: Handoff} | null> {
+        const again = await this.rescan(fields, signal);
+        if (!again) return null;
+        const byId = new Map(fields.map((field) => [field.id, field]));
+        const wrong = again.fields
+            .filter(
+                (field) =>
+                    field.required &&
+                    (field.invalid ||
+                        (field.answered === false && field.kind !== "file"))
+            )
+            // The first read has the options; the second skipped them.
+            .map((field) => byId.get(field.id) ?? field);
+        if (wrong.length === 0) return null;
+        const answers = await this.answerFields(
+            wrong,
+            app,
+            data,
+            drafts,
+            postingText,
+            signal
+        );
+        if (answers.open.length > 0) return this.ask(app, answers.open);
+        if (answers.steps.length === 0) return null;
+        await this.fill(answers.steps, drafts);
+        this.check(signal);
+        return {fixed: true};
     }
 
     /**
@@ -903,7 +1096,7 @@ export class ScoutRun {
     }
 
     private async fill(
-        steps: ReturnType<typeof planFill>["steps"],
+        steps: readonly FillStep[],
         drafts: Drafts
     ): Promise<FillOutcome> {
         const kinds = steps.flatMap((step) =>
@@ -913,7 +1106,7 @@ export class ScoutRun {
             kinds.length > 0 ? await this.ports.attachments(drafts, kinds) : {};
         const reply = await this.ports.page.run<{outcome: FillOutcome}>(
             (id) => buildFillScript(id, steps, files),
-            15_000
+            fillTimeout(steps)
         );
         return reply.outcome;
     }
@@ -937,8 +1130,8 @@ export class ScoutRun {
         return application;
     }
 
-    private phase(phase: RunPhase, detail: string) {
-        this.emit({type: "phase", phase, detail});
+    private phase(phase: RunPhase, detail: string, progress?: RunProgress) {
+        this.emit({type: "phase", phase, detail, progress});
     }
 
     private summary(): string {

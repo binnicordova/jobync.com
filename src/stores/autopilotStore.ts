@@ -1,7 +1,11 @@
 import {atom} from "jotai";
 import {atomWithStorage} from "jotai/utils";
 import type {InferenceSource} from "@/ai";
-import type {Drafts, RunPhase} from "@/autopilot/application/scoutRun";
+import type {
+    Drafts,
+    RunPhase,
+    RunProgress,
+} from "@/autopilot/application/scoutRun";
 import type {
     AnswerMemory,
     PendingQuestion,
@@ -30,6 +34,14 @@ export const applicationDraftsAtom = atomWithStorage<Record<string, Drafts>>(
     {getOnInit: true}
 );
 
+/** Hubert asked once for notification access to read security codes. */
+export const codeAccessAskedAtom = atomWithStorage<boolean>(
+    "code_access_asked",
+    false,
+    storage,
+    {getOnInit: true}
+);
+
 /** When the last run started, so the app runs on its own at most twice a day. */
 export const lastAutopilotRunAtom = atomWithStorage<number>(
     "autopilot_last_run",
@@ -43,6 +55,8 @@ export type AutopilotRunState = {
     readonly detail: string;
     readonly plan: SearchPlan | null;
     readonly planBy: InferenceSource | null;
+    /** Postings handled out of those found, while reading and when done. */
+    readonly progress: RunProgress | null;
 };
 
 export const autopilotRunAtom = atom<AutopilotRunState>({
@@ -50,6 +64,7 @@ export const autopilotRunAtom = atom<AutopilotRunState>({
     detail: "",
     plan: null,
     planBy: null,
+    progress: null,
 });
 
 export const isAutopilotBusy = (phase: AutopilotRunState["phase"]) =>

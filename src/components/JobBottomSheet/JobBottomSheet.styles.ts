@@ -13,7 +13,7 @@ export const styles = StyleSheet.create({
         borderTopLeftRadius: 20,
         borderTopRightRadius: 20,
         paddingBottom: SPACING[8], // overridden dynamically for safe-area
-        maxHeight: "88%",
+        maxHeight: "84%",
     },
     handle: {
         width: 36,

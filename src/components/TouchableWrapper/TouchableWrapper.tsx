@@ -12,11 +12,14 @@ export type TouchableWrapperProps = Omit<PressableProps, "style"> & {
     children: ReactNode;
     style?: StyleProp<ViewStyle>;
     focusedStyle?: StyleProp<ViewStyle>;
+    /** Shown the instant a finger is down, not on release. */
+    pressedStyle?: StyleProp<ViewStyle>;
 };
 
 export const TouchableWrapper = ({
     children,
     focusedStyle,
+    pressedStyle,
     onFocus,
     onBlur,
     style,
@@ -35,7 +38,11 @@ export const TouchableWrapper = ({
                 if (isTV) setIsFocused(false);
                 onBlur?.(event);
             }}
-            style={[style, isTV && isFocused && focusedStyle]}
+            style={({pressed}) => [
+                style,
+                pressed && pressedStyle,
+                isTV && isFocused && focusedStyle,
+            ]}
             {...(isTV && {
                 tvParallaxProperties: {
                     enabled: false,

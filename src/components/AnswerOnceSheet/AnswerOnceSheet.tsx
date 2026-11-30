@@ -1,8 +1,5 @@
 import {useEffect, useState} from "react";
 import {
-    KeyboardAvoidingView,
-    Modal,
-    Platform,
     ScrollView,
     StyleSheet,
     Text,
@@ -10,12 +7,15 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
-import {useSafeAreaInsets} from "react-native-safe-area-context";
 import type {Topic} from "@/autopilot/domain/answerMemory";
+import {PUP_NAME} from "@/companion/domain/tuning";
+import {Button} from "@/components/Button/Button";
+import {PupPerch, perchRoom} from "@/components/Pup/PupPerch";
+import {Sheet, useTypedRowInView} from "@/components/Sheet/Sheet";
 import type {WaitingQuestion} from "@/stores/autopilotStore";
-import {theme} from "@/theme/colors";
-import {FONT_FAMILY} from "@/theme/fonts";
+import {LABEL, theme} from "@/theme/colors";
 import {SPACING} from "@/theme/spacing";
+import {TYPE} from "@/theme/type";
 
 type Props = {
     visible: boolean;
@@ -54,9 +54,7 @@ export const AnswerOnceSheet = ({
     onSave,
     onClose,
 }: Props) => {
-    const {background, text, accent} = theme();
-    // Keep the buttons above Android\'s navigation bar and the iPhone home bar.
-    const insets = useSafeAreaInsets();
+    const {text, accent} = theme();
     const [answers, setAnswers] = useState<Record<string, string>>({});
 
     useEffect(() => {
@@ -69,223 +67,160 @@ export const AnswerOnceSheet = ({
     const answered = questions.filter((question) =>
         answers[question.key]?.trim()
     ).length;
+    const typed = useTypedRowInView();
     const set = (key: string, value: string) =>
         setAnswers((current) => ({...current, [key]: value}));
 
     return (
-        <Modal
+        <Sheet
             visible={visible}
-            transparent
-            animationType="slide"
-            onRequestClose={onClose}
+            onClose={onClose}
+            headroom={perchRoom()}
+            footer={
+                <>
+                    <Button variant="plain" title="Later" onPress={onClose} />
+                    <Button
+                        title="Send"
+                        disabled={answered === 0}
+                        style={styles.send}
+                        onPress={() => onSave(answers)}
+                    />
+                </>
+            }
         >
-            <KeyboardAvoidingView
-                behavior={Platform.OS === "ios" ? "padding" : undefined}
-                style={styles.backdrop}
+            <PupPerch
+                pose="beg"
+                label={`${PUP_NAME} begs: these answers are all he's missing.`}
+            />
+            <Text style={[styles.title, {color: text}]}>
+                {questions.length === 1
+                    ? "1 answer needed"
+                    : `${questions.length} answers needed`}
+            </Text>
+            <Text style={[styles.note, {color: LABEL.secondary}]}>
+                {`For ${waitingApplications} ${waitingApplications === 1 ? "application" : "applications"} · asked once, kept on this phone`}
+            </Text>
+
+            <ScrollView
+                ref={typed.scrollRef}
+                style={styles.list}
+                keyboardShouldPersistTaps="handled"
             >
-                <View
-                    style={[
-                        styles.sheet,
-                        {
-                            backgroundColor: background,
-                            paddingBottom: insets.bottom + SPACING[4],
-                        },
-                    ]}
-                >
-                    <Text style={[styles.title, {color: text}]}>
-                        {`${waitingApplications} ${waitingApplications === 1 ? "application waits" : "applications wait"} for ${
-                            questions.length === 1
-                                ? "one answer"
-                                : `${questions.length} answers`
-                        }`}
-                    </Text>
-                    <Text style={[styles.note, {color: `${text}99`}]}>
-                        You answer each question once. It stays on this phone,
-                        and every future form that asks it, in any wording, gets
-                        the same answer.
-                    </Text>
-
-                    <ScrollView
-                        style={styles.list}
-                        keyboardShouldPersistTaps="handled"
-                    >
-                        {questions.map((question) => {
-                            const choices = choicesFor(question);
-                            const value = answers[question.key] ?? "";
-                            return (
-                                <View
-                                    key={question.key}
-                                    style={[
-                                        styles.item,
-                                        {borderBottomColor: `${text}14`},
-                                    ]}
-                                >
-                                    <Text
-                                        style={[styles.question, {color: text}]}
-                                    >
-                                        {question.question}
-                                    </Text>
-                                    {question.companies.length > 0 && (
-                                        <Text
-                                            style={[
-                                                styles.note,
-                                                {color: `${text}77`},
-                                            ]}
-                                        >
-                                            {`Asked by ${question.companies.slice(0, 3).join(", ")}${
-                                                question.companies.length > 3
-                                                    ? ` and ${question.companies.length - 3} more`
-                                                    : ""
-                                            }`}
-                                        </Text>
-                                    )}
-                                    {choices.length > 0 ? (
-                                        <View style={styles.chips}>
-                                            {choices.map((choice) => {
-                                                const selected =
-                                                    value === choice;
-                                                return (
-                                                    <TouchableOpacity
-                                                        key={choice}
-                                                        accessibilityRole="radio"
-                                                        accessibilityState={{
-                                                            selected,
-                                                        }}
-                                                        onPress={() =>
-                                                            set(
-                                                                question.key,
-                                                                choice
-                                                            )
-                                                        }
-                                                        style={[
-                                                            styles.chip,
-                                                            {
-                                                                borderColor:
-                                                                    selected
-                                                                        ? accent
-                                                                        : `${text}33`,
-                                                                backgroundColor:
-                                                                    selected
-                                                                        ? `${accent}14`
-                                                                        : "transparent",
-                                                            },
-                                                        ]}
-                                                    >
-                                                        <Text
-                                                            style={[
-                                                                styles.chipText,
-                                                                {
-                                                                    color: selected
-                                                                        ? accent
-                                                                        : text,
-                                                                },
-                                                            ]}
-                                                        >
-                                                            {choice}
-                                                        </Text>
-                                                    </TouchableOpacity>
-                                                );
-                                            })}
-                                        </View>
-                                    ) : (
-                                        <TextInput
-                                            accessibilityLabel={
-                                                question.question
-                                            }
-                                            value={value}
-                                            onChangeText={(next) =>
-                                                set(question.key, next)
-                                            }
-                                            placeholder={
-                                                PLACEHOLDER[question.topic] ??
-                                                "Your answer"
-                                            }
-                                            placeholderTextColor={`${text}55`}
-                                            multiline={
-                                                question.kind === "textarea"
-                                            }
-                                            style={[
-                                                styles.input,
-                                                {
-                                                    color: text,
-                                                    borderColor: `${text}33`,
-                                                },
-                                                question.kind === "textarea" &&
-                                                    styles.multiline,
-                                            ]}
-                                        />
-                                    )}
-                                </View>
-                            );
-                        })}
-                    </ScrollView>
-
-                    <View style={styles.footer}>
-                        <TouchableOpacity
-                            accessibilityRole="button"
-                            onPress={onClose}
-                            style={styles.later}
-                        >
-                            <Text
-                                style={[styles.laterText, {color: `${text}99`}]}
-                            >
-                                Later
-                            </Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                            accessibilityRole="button"
-                            disabled={answered === 0}
-                            onPress={() => onSave(answers)}
+                {questions.map((question) => {
+                    const choices = choicesFor(question);
+                    const value = answers[question.key] ?? "";
+                    return (
+                        <View
+                            key={question.key}
+                            onLayout={typed.row(question.key)}
                             style={[
-                                styles.save,
-                                {
-                                    backgroundColor:
-                                        answered === 0 ? `${text}22` : accent,
-                                },
+                                styles.item,
+                                {borderBottomColor: `${text}14`},
                             ]}
                         >
-                            <Text style={styles.saveText}>
-                                {answered === 0
-                                    ? "Answer to send"
-                                    : answered === questions.length
-                                      ? "Save and send"
-                                      : `Save ${answered} and send what's ready`}
+                            <Text style={[styles.question, {color: text}]}>
+                                {question.question}
                             </Text>
-                        </TouchableOpacity>
-                    </View>
-                </View>
-            </KeyboardAvoidingView>
-        </Modal>
+                            {question.companies.length > 0 && (
+                                <Text
+                                    style={[
+                                        styles.note,
+                                        {color: LABEL.secondary},
+                                    ]}
+                                >
+                                    {`Asked by ${question.companies.slice(0, 3).join(", ")}${
+                                        question.companies.length > 3
+                                            ? ` and ${question.companies.length - 3} more`
+                                            : ""
+                                    }`}
+                                </Text>
+                            )}
+                            {choices.length > 0 ? (
+                                <View style={styles.chips}>
+                                    {choices.map((choice) => {
+                                        const selected = value === choice;
+                                        return (
+                                            <TouchableOpacity
+                                                key={choice}
+                                                accessibilityRole="radio"
+                                                accessibilityState={{
+                                                    selected,
+                                                }}
+                                                onPress={() =>
+                                                    set(question.key, choice)
+                                                }
+                                                style={[
+                                                    styles.chip,
+                                                    {
+                                                        borderColor: selected
+                                                            ? accent
+                                                            : `${text}33`,
+                                                        backgroundColor:
+                                                            selected
+                                                                ? `${accent}14`
+                                                                : "transparent",
+                                                    },
+                                                ]}
+                                            >
+                                                <Text
+                                                    style={[
+                                                        styles.chipText,
+                                                        {
+                                                            color: selected
+                                                                ? accent
+                                                                : text,
+                                                        },
+                                                    ]}
+                                                >
+                                                    {choice}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+                            ) : (
+                                <TextInput
+                                    accessibilityLabel={question.question}
+                                    onFocus={typed.typingIn(question.key)}
+                                    value={value}
+                                    onChangeText={(next) =>
+                                        set(question.key, next)
+                                    }
+                                    placeholder={
+                                        PLACEHOLDER[question.topic] ??
+                                        "Your answer"
+                                    }
+                                    placeholderTextColor={`${text}55`}
+                                    multiline={question.kind === "textarea"}
+                                    style={[
+                                        styles.input,
+                                        {
+                                            color: text,
+                                            borderColor: `${text}33`,
+                                        },
+                                        question.kind === "textarea" &&
+                                            styles.multiline,
+                                    ]}
+                                />
+                            )}
+                        </View>
+                    );
+                })}
+            </ScrollView>
+        </Sheet>
     );
 };
 
 const styles = StyleSheet.create({
-    backdrop: {
-        flex: 1,
-        justifyContent: "flex-end",
-        backgroundColor: "rgba(15, 23, 42, 0.45)",
-    },
-    sheet: {
-        maxHeight: "88%",
-        borderTopLeftRadius: 18,
-        borderTopRightRadius: 18,
-        paddingHorizontal: SPACING[4],
-        paddingTop: SPACING[4],
-        paddingBottom: SPACING[5],
-    },
-    title: {fontSize: 18, fontFamily: FONT_FAMILY.LATO_BOLD},
-    note: {
-        fontSize: 12,
-        fontFamily: FONT_FAMILY.LATO_REGULAR,
-        marginTop: SPACING[1],
-        lineHeight: 17,
-    },
-    list: {marginTop: SPACING[3]},
+    title: TYPE.title3,
+    note: {...TYPE.footnote, marginTop: SPACING[1]},
+    // Shrinks with the sheet when the keyboard is up; scrolls instead.
+    list: {marginTop: SPACING[3], flexGrow: 0, flexShrink: 1},
     item: {
         paddingVertical: SPACING[3],
         borderBottomWidth: StyleSheet.hairlineWidth,
     },
-    question: {fontSize: 14, fontFamily: FONT_FAMILY.LATO_BOLD, lineHeight: 19},
+    question: TYPE.headline,
     chips: {
         flexDirection: "row",
         flexWrap: "wrap",
@@ -298,34 +233,15 @@ const styles = StyleSheet.create({
         paddingHorizontal: SPACING[3],
         paddingVertical: 6,
     },
-    chipText: {fontSize: 13, fontFamily: FONT_FAMILY.LATO_REGULAR},
+    chipText: TYPE.subheadline,
     input: {
         borderWidth: 1,
         borderRadius: 10,
         paddingHorizontal: SPACING[3],
         paddingVertical: SPACING[2],
         marginTop: SPACING[2],
-        fontSize: 14,
-        fontFamily: FONT_FAMILY.LATO_REGULAR,
+        ...TYPE.body,
     },
     multiline: {minHeight: 84, textAlignVertical: "top"},
-    footer: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "flex-end",
-        gap: SPACING[3],
-        marginTop: SPACING[3],
-    },
-    later: {paddingHorizontal: SPACING[2], paddingVertical: SPACING[2]},
-    laterText: {fontSize: 14, fontFamily: FONT_FAMILY.LATO_BOLD},
-    save: {
-        borderRadius: 12,
-        paddingHorizontal: SPACING[4],
-        paddingVertical: 10,
-    },
-    saveText: {
-        color: "#ffffff",
-        fontSize: 14,
-        fontFamily: FONT_FAMILY.LATO_BOLD,
-    },
+    send: {alignSelf: "auto", minWidth: 120},
 });

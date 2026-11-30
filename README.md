@@ -2,7 +2,9 @@
 
 # Jobync
 
-Jobync reads the job posting you're looking at, compares it with your resume, and tells you whether it's worth your application: **worth applying**, **a stretch**, or **skip this one**, with the one thing to do next. Every gap it names comes with the posting's own words, so you can check it against the page instead of trusting the AI.
+Jobync applies for jobs for you, from one resume. Its agent is **Hubert**, a Bloodhound pup: he reads each posting, judges the fit with the posting's own words, writes the letter, fills the form, sends it, and comes back to you only for what nobody else can answer.
+
+Browsing yourself, Jobync reads the job posting you're looking at, compares it with your resume, and tells you whether it's worth your application: **worth applying**, **a stretch**, or **skip this one**, with the one thing to do next. Every gap it names comes with the posting's own words, so you can check it against the page instead of trusting the AI.
 
 It runs on Android, iOS and the web from one Expo codebase, and it uses [Firebase AI Logic](https://firebase.google.com/docs/ai-logic) hybrid inference: the phone's or the browser's own model when there is one, Gemini in the cloud when there isn't.
 
@@ -11,6 +13,41 @@ It runs on Android, iOS and the web from one Expo codebase, and it uses [Firebas
   <img src="./resources/store_1.png" width="32%" />
   <img src="./resources/store_2.png" width="32%" />
 </p>
+
+## Meet Hubert
+
+<p align="center">
+  <img src="./docs/images/hubert-den.png" width="24%" alt="Hubert's den: one question waits, the Answer button, and the last trail in three numbers: 4 sent, 4 found, 7 read" />
+  <img src="./docs/images/hubert-asks-once.png" width="24%" alt="Hubert begs on the edge of the sheet: one answer needed, asked by Coinbase, with the keyboard up" />
+  <img src="./docs/images/hubert-your-answers.png" width="24%" alt="Your answers: the salary question scrolled into view above the keyboard" />
+  <img src="./docs/images/hubert-trail-log.png" width="24%" alt="The trail log: his firsts with the person, then every posting with a coloured status" />
+</p>
+
+An autopilot that applies in your name has to be readable at a glance. So the agent has a body, and that body is the home screen: you see what Jobync is doing by looking at Hubert, the way Duolingo's lessons live around Duo.
+
+Four rules keep him honest:
+
+- **Every pose comes from a real event.** If a pose has nothing in the app behind it, he doesn't have it.
+- **The bay means sent.** He bays, and a posting turns green **Sent**, only when the employer's page confirms the application. A filled form that wasn't sent is grey **Not sent**.
+- **The words are the product's.** He has a body and a voice, never speech bubbles. Headlines are five words at most and buttons one to three; tests enforce both.
+- **No guilt.** No streaks and no nagging. When the week's 15 applications are out, he sleeps.
+
+| Hubert | When |
+|---|---|
+| Sniffs | Reading your resume, searching, reading a posting |
+| Points | A good fit; the evidence is marked yellow on the live page |
+| Walks past | A posting that doesn't fit, with the reason in its own words |
+| Begs | A question only you can answer, or a security code |
+| Growls | A posting with lines aimed at the AI, removed before judging |
+| Bays | The employer confirmed the application |
+| Fetches | A filled form handed to you (on the web, or in a rehearsal build) |
+| Sleeps | The week's 15 applications are sent |
+
+He lives in three places: his **den** (the home screen: what waits on you, the one button for it, and the last trail in three numbers), the **trail** (while a search runs he walks under the live page, so you watch every page he reads), and the **page** (when you browse yourself, he waits at the edge). His **trail log** tells each search from real milestones only, and keeps his firsts with you once: the first match, the first application sent.
+
+He feels alive without asking to be looked after: he breathes, blinks at random, fidgets only while resting, and his ears hang on springs that lag behind every head move. Everything pauses in the background, and Reduce Motion gives still poses.
+
+The screens around him follow Apple's Human Interface Guidelines: the system font on one type scale, labels at three strengths of one ink, press feedback on touch-down, and critically damped springs. Every sheet shares one frame that rises with the keyboard frame by frame ([react-native-keyboard-controller](https://github.com/kirillzyusko/react-native-keyboard-controller)) and keeps clear of the status bar, the home indicator and Android's navigation bar. The code is in [`src/companion`](src/companion): `domain/` holds poses, cues and the story, pure and tested, and `application/fromAutopilot.ts` is the only file that reads the autopilot.
 
 ## Jobync on a real phone and in Chrome
 
@@ -52,14 +89,7 @@ App Check protects every Firebase AI Logic call (reCAPTCHA Enterprise or a regis
 
 ## Autopilot: from one resume to sent applications
 
-<p align="center">
-  <img src="./docs/images/android-autopilot-1-resume.png" width="24%" alt="First launch: the resume is the only thing Jobync asks for" />
-  <img src="./docs/images/android-autopilot-2-reading.png" width="24%" alt="The autopilot reads each posting in the in-app browser; ones you can't apply to are marked Not sent with the posting's words" />
-  <img src="./docs/images/android-autopilot-3-ready.png" width="24%" alt="A filled application, ready to send, with no questions asked" />
-  <img src="./docs/images/android-autopilot-4-your-answers.png" width="24%" alt="Your answers: what Jobync fills on its own, editable any time" />
-</p>
-
-Tested on a Samsung Galaxy A26 from a fresh install: one tap to pick the resume, then search, judging, letters, forms and sending with no further taps. Live runs sent and confirmed applications to Block and Databricks.
+Tested on a Samsung Galaxy A26: one tap to pick the resume, then search, judging, letters, forms and sending with no further taps. Live runs sent and confirmed applications to Block, Databricks, Brex, LastPass, Legion and Coinbase; Coinbase's security code came in through a Gmail notification and was typed into the form by Jobync.
 
 ### The user flow
 
@@ -131,18 +161,20 @@ Forms ask things a resume doesn't say outright: sponsorship, salary, years in a 
 
 1. **Your resume, by rule:** contact details, links, current company and title, your city on a country list, and "have you worked at X before?" (yes only if X is on your resume).
 2. **Your saved answers, by rule:** filed by topic, so "Will you now or in the future require sponsorship?" and "Do you need visa sponsorship?" share one answer, mapped to each form's own options ("No" → "No, I will not require sponsorship").
-3. **Your resume, read by the model:** every remaining question on the form in one call (device first): years of experience, languages, a skill's level. Each answer it finds is **saved to your answer memory**, so the next form that asks it is answered by rule, with no model call. The more you apply, the fewer calls each form needs.
+3. **Your resume and your standing facts, read by the model:** every remaining question on the form in one call (device first): years of experience, languages, a skill's level, and what follows from your setup answers for this role's country (sponsorship, work authorization, consents). It never states a work right your answers don't give: where they don't settle the country, it answers as someone who needs sponsorship there. Each answer it reads from the resume is **saved to your answer memory**, so the next form that asks it is answered by rule, with no model call. Answers that depend on the country, like sponsorship, are kept for that place only.
 4. **Your saved answers in other words, on the device only:** paraphrased questions matched to what you told it before. This step never uses the cloud.
 5. **Short written answers** ("In a sentence or two, how do you use AI in your work?") in your voice, only when your resume, profile or letter gives real material. Questions about your private life are asked, never invented.
-6. **You, once.** Everything still open, from every application in the run, is gathered into one sheet. Answer it once; it's saved on the phone, and every application that waited for it is sent right away, with no further taps. That includes one standing choice: whether to also send good fits with some gaps (70% match or more).
+6. **You, once.** Everything still open, from every application in the run, is gathered into one sheet. Answer it once; it's saved on the phone, and every application that waited for it is sent right away, with no further taps. That includes one standing choice: whether to also send good fits with some gaps (60% match or more by default).
 
-**Security codes.** Some systems (Greenhouse among them) email a code after Submit and wait for it on the form. On Android, once you turn on notification access for Jobync, it reads that code from the Gmail, SMS or WhatsApp notification, types it into the form that asked, and finishes sending. It only takes a code from a message that names the employer, the application system or "your application", so a bank or login code arriving at the same moment is never used, and codes are kept in memory for 20 minutes, never saved. On iOS and the web, where apps can't read other apps' notifications, the panel shows a field to paste the code while the form waits ([`modules/verification-codes`](modules/verification-codes), [`verificationCode.ts`](src/autopilot/domain/verificationCode.ts)).
+Forms change as you fill them, so Jobync reads the form again after filling and answers questions that an earlier answer revealed ("If yes, which visa?"). If the form refuses a field after Send, it answers that field again and sends once more. It presses the form's own send button, never an "Apply" button above the form that only scrolls to it. Rows of a work or education history ("Title", "Company name", "Start date year") are read from your resume for each form, never from saved answers, because the same words mean a job in one section and a degree in the next.
+
+**Security codes.** Some systems (Greenhouse among them) email a code after Submit and wait for it on the form. On Android, Hubert asks once, before the first search, for notification access; once it's on, Jobync reads that code from the Gmail, SMS or WhatsApp notification, types it into the form that asked, and finishes sending. It only takes a code from a message that names the employer, the application system or "your application", so a bank or login code arriving at the same moment is never used, and codes are kept in memory for 20 minutes, never saved. A field to paste the code is always there too, for an email that never notifies; on iOS and the web, where apps can't read other apps' notifications, that field is the way ([`modules/verification-codes`](modules/verification-codes), [`verificationCode.ts`](src/autopilot/domain/verificationCode.ts)). The email has to notify: with Gmail's **Important first** inbox, set **Settings → your account → Inbox section notifications** to **All new mail**, or a code Gmail doesn't mark important never shows up.
 
 Two guards make unattended sending safe: the app checks that the page on screen is the posting it means to apply to (by the posting's id or title) before it touches a form, so a slow page or a redirect never gets the wrong application; and custom dropdowns (React-select on Greenhouse and others) are read and picked through the component itself, not by guessing at clicks.
 
-What it still never does: sign in for you, touch a CAPTCHA, or send more than 15 applications a week. A posting is marked **Sent** only when the employer's page confirms it.
+What it still never does: sign in for you, touch a CAPTCHA, or send more than 15 applications a week. A posting is marked **Sent** only when the employer's page confirms it, in the page's fixed phrases or, in another language or wording, in a sentence the model quotes and the code finds on the page. A send the page never confirmed is never sent twice on its own: tap it to **Send again** once you've checked your email.
 
-On the web the autopilot finds, judges and writes; a browser can't submit another site's form, so sending happens on Android and iOS. Set `EXPO_PUBLIC_AUTOPILOT_MODE=rehearse` to fill every form and leave the send button to the person.
+On the web the autopilot finds, judges and writes; a browser can't submit another site's form, so sending happens on Android and iOS. Set `EXPO_PUBLIC_AUTOPILOT_MODE=rehearse` for a build that fills every form and stops before Send; those postings show as **Not sent · Rehearsal build**.
 
 The code is in [`src/autopilot`](src/autopilot): `domain/` holds the rules (application lifecycle, budget, gates, form planning, submit policy), `application/scoutRun.ts` runs one pass, and `infrastructure/` holds the job-board clients, the grounded discovery and the page scripts.
 
@@ -168,6 +200,13 @@ src/career/                 The job-search domain
   infrastructure/           PDF picker and readers (native and web)
   prompts/                  Cloud and compact on-device prompts
 src/browser/                In-app browser rules and the page-reading script
+src/autopilot/              Search, judge, write and apply
+  domain/                   Application lifecycle, budget, gates, form planning,
+                            standing answers, answer memory, submit policy (pure)
+  application/              One run (scoutRun), answering with the models, receipts
+  infrastructure/           Job-board clients, discovery, page scripts
+src/companion/              Hubert: poses, cues and the story (pure), read from
+                            the autopilot in one anti-corruption file
 modules/firebase-hybrid/    Local Expo module: Firebase AI Logic hybrid on Android
 ```
 

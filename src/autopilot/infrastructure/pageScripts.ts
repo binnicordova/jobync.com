@@ -1,3 +1,4 @@
+import {evidenceHighlight} from "@/theme/colors";
 import type {DocumentKind, FillStep} from "../domain/formFill";
 
 /**
@@ -138,11 +139,40 @@ var challengeVisible = function () {
     });
 };`;
 
-/** Finds the application form, labels every control, and looks for blockers. */
-export const buildScanScript = (requestId: number) => String.raw`
+/**
+ * Finds the application form, labels every control, and looks for blockers.
+ * Read again after a fill, `known` names the fields already read, so their
+ * dropdowns aren't opened twice.
+ */
+export const buildScanScript = (
+    requestId: number,
+    known: readonly string[] = []
+) => String.raw`
 (async function () {
     ${POST}
     ${HELPERS}
+    var known = ${JSON.stringify(known)};
+    // Whether a control holds an answer now. A custom dropdown shows its
+    // pick outside the input, so it counts as answered unless marked wrong.
+    var answeredNow = function (el) {
+        var type = (el.getAttribute('type') || '').toLowerCase();
+        if (type === 'radio' || type === 'checkbox') {
+            if (!el.name) return !!el.checked;
+            return Array.prototype.slice.call(document.getElementsByName(el.name)).some(function (item) { return item.checked; });
+        }
+        if (type === 'file') return !!(el.files && el.files.length);
+        if (isCombo(el)) return true;
+        if (el.tagName === 'SELECT') return el.selectedIndex > 0 || !!el.value;
+        return clean(el.value || '').length > 0;
+    };
+    var invalidNow = function (el) {
+        if (el.getAttribute('aria-invalid') === 'true') return true;
+        var box = el.closest && el.closest('fieldset, [role="group"], [class*="field" i], [class*="question" i]');
+        if (!box || box.querySelectorAll('input, textarea, select').length > 12) return false;
+        return Array.prototype.slice.call(box.querySelectorAll('[role="alert"], [class*="error" i]')).some(function (node) {
+            return visible(node) && clean(node.textContent).length > 0;
+        });
+    };
     try {
         var password = Array.prototype.slice.call(document.querySelectorAll('input[type="password"]')).some(visible);
         var loginWall = password || /\/(login|signin|sign_in|sign-in)\b/i.test(location.pathname);
@@ -150,7 +180,9 @@ export const buildScanScript = (requestId: number) => String.raw`
         var controls = Array.prototype.slice.call(document.querySelectorAll('input, textarea, select'));
         var fields = [];
         var groups = {};
-        var counter = 0;
+        // Ids keep counting across reads, so a field that appears later never
+        // takes the id of one already filled.
+        var counter = window.__jobyncSeq || 0;
         // Checkboxes and radios that share a name are one question.
         var sharedNames = {};
         controls.forEach(function (el) {
@@ -188,14 +220,22 @@ export const buildScanScript = (requestId: number) => String.raw`
             }
             var id = el.getAttribute('data-jobync-field') || ('f' + (counter++));
             el.setAttribute('data-jobync-field', id);
+            // A form may rebuild its inputs later and drop the mark (Ashby,
+            // after reading the resume); the field's own name finds it again.
+            window.__jobyncLocators = window.__jobyncLocators || {};
+            window.__jobyncLocators[id] = {name: el.getAttribute('name') || '', id: el.id || '', group: !!grouped};
             var field = {
                 id: id,
                 kind: kind,
                 label: label.replace(/[*✱]/g, '').trim(),
                 name: el.name || el.id || '',
                 required: !!required,
+                answered: answeredNow(el),
+                invalid: invalidNow(el),
             };
-            if (kind === 'select' && isCombo(el)) {
+            if (kind === 'select' && isCombo(el) && known.indexOf(id) >= 0) {
+                field.options = [];
+            } else if (kind === 'select' && isCombo(el)) {
                 field.custom = true;
             } else if (kind === 'select') {
                 field.options = Array.prototype.slice.call(el.options || []).map(function (option) {
@@ -213,6 +253,7 @@ export const buildScanScript = (requestId: number) => String.raw`
             fields.push(field);
         });
 
+        window.__jobyncSeq = counter;
         // Read each custom dropdown's options by opening and closing it.
         for (var c = 0; c < fields.length; c++) {
             if (!fields[c].custom) continue;
@@ -233,13 +274,30 @@ export const buildScanScript = (requestId: number) => String.raw`
             delete fields[c].custom;
         }
 
+        // The form's own send button: inside the form that holds the fields,
+        // or after its last field. An "Apply" button above the form only
+        // scrolls to it, and pressing it sends nothing.
+        var marked = document.querySelectorAll('[data-jobync-field]');
+        var lastField = marked.length ? marked[marked.length - 1] : null;
+        var formOf = lastField && lastField.closest ? lastField.closest('form') : null;
         var submit = null;
-        var buttons = Array.prototype.slice.call(document.querySelectorAll('button, input[type="submit"], [role="button"]'));
-        buttons.forEach(function (el) {
-            if (submit || !visible(el)) return;
+        var best = 0;
+        Array.prototype.slice.call(document.querySelectorAll('[data-jobync-submit]')).forEach(function (el) {
+            el.removeAttribute('data-jobync-submit');
+        });
+        Array.prototype.slice.call(document.querySelectorAll('button, input[type="submit"], [role="button"]')).forEach(function (el) {
+            if (!visible(el)) return;
             var text = clean(el.textContent || el.value || el.getAttribute('aria-label'));
             var isSubmit = (el.getAttribute('type') || '').toLowerCase() === 'submit';
-            if ((isSubmit && /submit|apply|send/i.test(text)) || /^(submit( your)? application|submit|send application|apply)$/i.test(text)) {
+            if (!isSubmit && !/submit|apply|send/i.test(text)) return;
+            var inForm = !!(formOf && formOf.contains(el));
+            var after = !!(lastField && (lastField.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING));
+            if (!inForm && !after) return;
+            var score = (inForm ? 3 : 0) + (after ? 3 : 0) + (isSubmit ? 2 : 0)
+                + (/^(submit( your)? application|send application|submit|send|apply now)$/i.test(text) ? 2 : /submit|send|apply/i.test(text) ? 1 : 0);
+            // Ties go to the later one: the send button sits at the end.
+            if (score >= best) {
+                best = score;
                 submit = el;
             }
         });
@@ -307,6 +365,27 @@ export const buildFillScript = (
     var files = ${JSON.stringify(files)};
     var filled = [];
     var failed = [];
+    var esc = window.CSS && window.CSS.escape ? window.CSS.escape : function (value) { return value; };
+    // The scan's mark first; if the form rebuilt the input since, its own
+    // name or id, marked again (and its whole group, for radios).
+    var find = function (id) {
+        var el = document.querySelector('[data-jobync-field="' + id + '"]');
+        if (el) return el;
+        var at = (window.__jobyncLocators || {})[id];
+        if (!at) return null;
+        var byName = at.name ? Array.prototype.slice.call(document.querySelectorAll('[name="' + esc(at.name) + '"]')) : [];
+        el = byName[0] || (at.id ? document.getElementById(at.id) : null);
+        if (!el) return null;
+        el.setAttribute('data-jobync-field', id);
+        if (at.group) byName.forEach(function (input) { input.setAttribute('data-jobync-group', id); });
+        return el;
+    };
+    // Phone and date inputs reformat what's typed ("+1 650-374-4225"), and a
+    // form that reads the resume itself may write the same name in capitals.
+    var holds = function (el, value) {
+        var bare = function (v) { return (v || '').replace(/[^0-9a-z]/gi, '').toLowerCase(); };
+        return el.value === value || (bare(el.value) !== '' && bare(el.value) === bare(value));
+    };
     var setValue = function (el, value) {
         var proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
         var setter = Object.getOwnPropertyDescriptor(proto, 'value').set;
@@ -315,9 +394,7 @@ export const buildFillScript = (
         el.dispatchEvent(new Event('input', {bubbles: true}));
         el.dispatchEvent(new Event('change', {bubbles: true}));
         el.blur && el.blur();
-        // Phone and date inputs reformat what's typed ("+1 650-374-4225").
-        var bare = function (v) { return (v || '').replace(/[^0-9a-z]/gi, '').toLowerCase(); };
-        return el.value === value || (bare(el.value) !== '' && bare(el.value) === bare(value));
+        return holds(el, value);
     };
     var attach = function (el, file) {
         var binary = atob(file.base64);
@@ -343,18 +420,48 @@ export const buildFillScript = (
     var chooseCombo = async function (el, choice) {
         var options = await openCombo(el);
         var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-        if (options.length > 12) {
-            setter.call(el, choice);
+        // Results that load as you type arrive a moment after the typing.
+        var type = async function (text) {
+            setter.call(el, text);
             el.dispatchEvent(new Event('input', {bubbles: true}));
-            await wait(350);
-            options = comboOptions(el);
-        }
-        var target = options.find(function (option) { return same(option.textContent, choice); });
-        if (!target) {
+            for (var tries = 0; tries < 10; tries++) {
+                await wait(250);
+                options = comboOptions(el);
+                if (options.length) break;
+            }
+        };
+        var exactly = function () {
+            var found = options.find(function (option) { return same(option.textContent, choice); });
+            if (found) return found;
             var containing = options.filter(function (option) {
                 return (option.textContent || '').toLowerCase().indexOf(choice.toLowerCase()) >= 0;
             });
-            if (containing.length === 1) target = containing[0];
+            return containing.length === 1 ? containing[0] : null;
+        };
+        if (options.length > 12) await type(choice);
+        var target = exactly();
+        // A search-as-you-type list (Ashby's location): type the first part
+        // ("Lima" of "Lima, Peru") and take the result that says the most of it.
+        if (!target) {
+            var query = choice.split(',')[0].trim();
+            await type(query);
+            target = exactly();
+            if (!target) {
+                var parts = choice.toLowerCase().split(',').map(function (part) { return part.trim(); }).filter(Boolean);
+                var hits = function (option) {
+                    var text = (option.textContent || '').toLowerCase();
+                    return parts.filter(function (part) { return text.indexOf(part) >= 0; }).length;
+                };
+                target = options.filter(function (option) {
+                    return (option.textContent || '').trim().toLowerCase().indexOf(query.toLowerCase()) === 0;
+                }).sort(function (a, b) { return hits(b) - hits(a); })[0] || null;
+            }
+        }
+        // Their answer isn't on the list (a school it doesn't know): "Other"
+        // is true of it, when the list offers one.
+        if (!target) {
+            await type('Other');
+            target = options.find(function (option) { return /^other$/i.test(clean(option.textContent)); }) || null;
         }
         if (!target) {
             await closeCombo(el);
@@ -477,7 +584,7 @@ export const buildFillScript = (
             filesDone = true;
             await wait(3000);
         }
-        var el = document.querySelector('[data-jobync-field="' + step.id + '"]');
+        var el = find(step.id);
         try {
             var ok = false;
             if (el && step.file && files[step.file]) ok = attach(el, files[step.file]);
@@ -489,6 +596,30 @@ export const buildFillScript = (
             failed.push(step.id);
         }
     }
+    // Some forms rewrite fields a moment after they're filled: Ashby reads the
+    // uploaded resume and refills name, email and location. Look again once
+    // the page settles and type back what was wiped, so a form isn't handed
+    // to the person over a field the app can fill itself.
+    var typed = steps.filter(function (step) { return !step.file && typeof step.value === 'string'; });
+    for (var pass = 0; pass < 2 && typed.length; pass++) {
+        await wait(pass === 0 ? 1200 : 600);
+        var wiped = typed.filter(function (step) {
+            var el = find(step.id);
+            return el && !holds(el, step.value);
+        });
+        if (wiped.length === 0) break;
+        wiped.forEach(function (step) {
+            var el = find(step.id);
+            setValue(el, step.value);
+        });
+    }
+    typed.forEach(function (step) {
+        var el = find(step.id);
+        var ok = !!el && holds(el, step.value);
+        filled = filled.filter(function (id) { return id !== step.id; });
+        failed = failed.filter(function (id) { return id !== step.id; });
+        (ok ? filled : failed).push(step.id);
+    });
     post({type: 'AP_FILL', requestId: ${requestId}, outcome: {filled: filled, failed: failed}});
 })();
 true;`;
@@ -497,8 +628,9 @@ export const buildSubmitScript = (requestId: number) => String.raw`
 (function () {
     ${POST}
     var button = document.querySelector('[data-jobync-submit="1"]');
-    if (button) button.click();
+    // Answer first: a page that moves on at the click may never answer after.
     post({type: 'AP_SUBMIT', requestId: ${requestId}, clicked: !!button});
+    if (button) button.click();
 })();
 true;`;
 
@@ -589,9 +721,16 @@ export const buildStateScript = (requestId: number) => String.raw`
         type: 'AP_STATE',
         requestId: ${requestId},
         url: location.href,
-        text: clean(document.body ? document.body.innerText : '').slice(0, 4000),
+        // The top of the page and its end: on a board where the form sits
+        // under a long description, the confirmation or the error is there.
+        text: (function () {
+            var all = clean(document.body ? document.body.innerText : '');
+            return all.length <= 4000 ? all : all.slice(0, 1200) + ' … ' + all.slice(-2800);
+        })(),
         challenge: challengeVisible(),
         codeRequested: markCodeFields() > 0,
+        // The form's own send button still on screen: the page hasn't moved on.
+        formShown: Array.prototype.slice.call(document.querySelectorAll('[data-jobync-submit="1"]')).some(visible),
         // What the page says went wrong, in its own words.
         alerts: Array.prototype.slice.call(document.querySelectorAll('[role="alert"], [aria-live="assertive"], [class*="error" i]')).filter(function (el) {
             return visible(el) && clean(el.textContent).length > 3 && clean(el.textContent).length < 200;
@@ -627,13 +766,18 @@ export const buildHighlightScript = (
             if (!best || el.textContent.length < best.textContent.length) best = el;
         });
         if (!best) return;
-        best.style.background = 'rgba(255, 196, 0, 0.35)';
-        best.style.boxShadow = '0 0 0 3px rgba(255, 196, 0, 0.35)';
+        best.style.background = '${evidenceHighlight(0.35)}';
+        best.style.boxShadow = '0 0 0 3px ${evidenceHighlight(0.35)}';
         best.style.borderRadius = '4px';
         marked += 1;
         if (!first) first = best;
     });
-    if (first && first.scrollIntoView) first.scrollIntoView({behavior: 'smooth', block: 'center'});
+    // High on the page: the queue and the companion on its edge cover the
+    // lower part, and the evidence is what the person should see.
+    if (first && first.scrollIntoView) {
+        first.style.scrollMarginTop = Math.round(window.innerHeight * 0.2) + 'px';
+        first.scrollIntoView({behavior: 'smooth', block: 'start'});
+    }
     post({type: 'AP_HIGHLIGHT', requestId: ${requestId}, marked: marked});
 })();
 true;`;

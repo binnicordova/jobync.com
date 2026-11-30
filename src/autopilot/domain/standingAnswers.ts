@@ -69,7 +69,10 @@ export const COUNTRIES: Readonly<
         label: "United States",
         words: /\b([Uu]nited [Ss]tates|USA|[Aa]merica)\b|\bU\.S\.(A\.?)?|\bUS\b/,
     },
-    ca: {label: "Canada", words: /\bcanad/i},
+    ca: {
+        label: "Canada",
+        words: /\bcanad|\b(Toronto|Vancouver|Montr[eé]al|Ottawa|Calgary)\b/i,
+    },
     uk: {
         label: "United Kingdom",
         words: /\b([Uu]nited [Kk]ingdom|U\.K\.|[Bb]ritain|[Ee]ngland|[Ll]ondon)\b|\bUK\b/,
@@ -78,16 +81,60 @@ export const COUNTRIES: Readonly<
         label: "European Union",
         words: /\b([Ee]uropean [Uu]nion|[Ee]urope|EEA|[Ii]reland|[Ff]rance|[Nn]etherlands|[Pp]ortugal|[Ii]taly|[Pp]oland|[Bb]elgium|[Aa]ustria|[Ss]weden|[Dd]enmark|[Ff]inland|[Gg]reece|[Rr]omania|[Cc]zech|Amsterdam|Berlin|Paris|Madrid|Barcelona|Lisbon|Munich|Stockholm|Copenhagen|Warsaw|Prague|Vienna|Milan|Rome|Dublin|Brussels|Helsinki|Athens)\b|\bEU\b/,
     },
-    mx: {label: "Mexico", words: /\bmexic/i},
-    br: {label: "Brazil", words: /\bbrazil|\bbrasil/i},
-    ar: {label: "Argentina", words: /\bargentin/i},
-    co: {label: "Colombia", words: /\bcolombia/i},
+    mx: {label: "Mexico", words: /\bmexic|\b(CDMX|Guadalajara|Monterrey)\b/i},
+    br: {
+        label: "Brazil",
+        words: /\bbrazil|\bbrasil|\bS[aã]o Paulo\b|\bRio de Janeiro\b/i,
+    },
+    ar: {label: "Argentina", words: /\bargentin|\bBuenos Aires\b/i},
+    co: {label: "Colombia", words: /\bcolombia|\bBogot[aá]\b|\bMedell[ií]n\b/i},
     cl: {label: "Chile", words: /\bchile\b/i},
-    pe: {label: "Peru", words: /\bper[uú]\b/i},
+    pe: {label: "Peru", words: /\bper[uú]\b|\bLima\b/i},
     es: {label: "Spain", words: /\bspain\b|\bespa[nñ]a\b/i},
     de: {label: "Germany", words: /\bgerman/i},
-    in: {label: "India", words: /\bindia\b/i},
-    au: {label: "Australia", words: /\baustralia/i},
+    in: {
+        label: "India",
+        words: /\bindia\b|\b(Bengaluru|Bangalore|Hyderabad|Gurugram|Gurgaon|Pune|Mumbai|Chennai|Noida|New Delhi)\b/i,
+    },
+    au: {
+        label: "Australia",
+        words: /\baustralia|\b(Sydney|Melbourne|Brisbane)\b/i,
+    },
+    sg: {label: "Singapore", words: /\bsingapore\b/i},
+    jp: {label: "Japan", words: /\bjapan\b|\btokyo\b/i},
+    kr: {label: "South Korea", words: /\bkorea\b|\bseoul\b/i},
+    cn: {label: "China", words: /\b(china|shanghai|beijing|shenzhen)\b/i},
+    hk: {label: "Hong Kong", words: /\bhong kong\b/i},
+    tw: {label: "Taiwan", words: /\btaiwan\b|\btaipei\b/i},
+    ph: {label: "Philippines", words: /\bphilippines\b|\bmanila\b/i},
+    id: {label: "Indonesia", words: /\bindonesia\b|\bjakarta\b|\bbandung\b/i},
+    my: {label: "Malaysia", words: /\bmalaysia\b|\bkuala lumpur\b/i},
+    th: {label: "Thailand", words: /\bthailand\b|\bbangkok\b/i},
+    vn: {label: "Vietnam", words: /\bviet ?nam\b|\bho chi minh\b|\bhanoi\b/i},
+    il: {label: "Israel", words: /\bisrael\b|\btel aviv\b/i},
+    ae: {
+        label: "United Arab Emirates",
+        words: /\bunited arab emirates\b|\bdubai\b|\babu dhabi\b|\bUAE\b/i,
+    },
+    ch: {
+        label: "Switzerland",
+        words: /\bswitzerland\b|\bz[uü]rich\b|\bgeneva\b/i,
+    },
+    no: {label: "Norway", words: /\bnorway\b|\boslo\b/i},
+    nz: {label: "New Zealand", words: /\bnew zealand\b|\bauckland\b/i},
+    za: {
+        label: "South Africa",
+        words: /\bsouth africa\b|\bcape town\b|\bjohannesburg\b/i,
+    },
+    ng: {label: "Nigeria", words: /\bnigeria\b|\blagos\b/i},
+    ke: {label: "Kenya", words: /\bkenya\b|\bnairobi\b/i},
+    eg: {label: "Egypt", words: /\begypt\b|\bcairo\b/i},
+    tr: {label: "Turkey", words: /\bturkey\b|\bt[uü]rkiye\b|\bistanbul\b/i},
+    ua: {label: "Ukraine", words: /\bukraine\b|\bkyiv\b/i},
+    uy: {label: "Uruguay", words: /\buruguay\b|\bmontevideo\b/i},
+    cr: {label: "Costa Rica", words: /\bcosta rica\b/i},
+    ec: {label: "Ecuador", words: /\becuador\b|\bquito\b/i},
+    pk: {label: "Pakistan", words: /\bpakistan\b|\bkarachi\b|\blahore\b/i},
 };
 
 const US_STATE =
@@ -556,27 +603,67 @@ export const defaultStanding = (
     };
 };
 
-/** What the run may state as known facts, for the model's deductions. */
-export const standingFacts = (standing: StandingAnswers): string => {
+const yesOrNo = (value: boolean | null, yes: string, no: string) =>
+    value === null ? "" : value ? yes : no;
+
+/**
+ * The person's standing answers as plain facts, for the model's deductions:
+ * everything it may state about them that no resume says. Work rights are
+ * never stretched: where the facts don't give a right, the person needs
+ * sponsorship.
+ */
+export const standingFacts = (
+    standing: StandingAnswers,
+    /** Where they live, when the resume says. */
+    home = ""
+): string => {
     const rights = standing.workCountries
         .map((code) => COUNTRIES[code]?.label ?? code)
         .join(", ");
+    const elsewhere =
+        standing.needsSponsorshipElsewhere === null
+            ? ""
+            : standing.needsSponsorshipElsewhere
+              ? "needs visa sponsorship, and holds no other citizenship or work permit"
+              : "needs no visa sponsorship";
     return [
+        home ? `Lives in: ${home}.` : "",
         rights
-            ? `Can work without a visa in: ${rights}. Anywhere else: ${standing.needsSponsorshipElsewhere ? "needs visa sponsorship and holds no other citizenship or status" : "no sponsorship needed"}.`
-            : "",
+            ? `Can work without a visa in: ${rights}.${elsewhere ? ` In any other country: ${elsewhere}.` : ""}`
+            : elsewhere
+              ? `Work rights stated: none. To work in any country: ${elsewhere}.`
+              : "",
         standing.adult ? "Is over 18." : "",
         standing.clearance === false ? "Holds no security clearance." : "",
         standing.governmentTies === false
             ? "Is not, and has no close relative who is, a government official."
             : "",
         standing.startDate ? `Can start: ${standing.startDate}.` : "",
+        standing.salary ? `Expected salary: ${standing.salary}.` : "",
+        yesOrNo(
+            standing.relocate,
+            "Willing to relocate.",
+            "Not willing to relocate."
+        ),
+        yesOrNo(
+            standing.onSite,
+            "Willing to work on-site or hybrid.",
+            "Works remotely only."
+        ),
+        standing.backgroundCheck ? "Consents to a background check." : "",
+        standing.notices === "accept"
+            ? "Accepts the privacy notices, terms and acknowledgements an application requires."
+            : "",
+        standing.demographics === "decline"
+            ? "Declines voluntary demographic questions (gender, race, veteran status, disability) when the form allows it."
+            : "",
+        "Was not referred by anyone; found the posting on the company's careers page.",
     ]
         .filter(Boolean)
         .join(" ");
 };
 
-const LATAM = new Set(["mx", "br", "ar", "co", "cl", "pe"]);
+const LATAM = new Set(["mx", "br", "ar", "co", "cl", "pe", "uy", "cr", "ec"]);
 const AMERICAS = new Set([...LATAM, "us", "ca"]);
 
 /**
@@ -599,6 +686,7 @@ export const reachOf = (
         return home && AMERICAS.has(home) ? "yes" : "unknown";
     }
     const country = countryIn(location);
-    if (!country) return "unknown";
+    // No country named, or no work rights stated at all: nothing says no.
+    if (!country || standing.workCountries.length === 0) return "unknown";
     return standing.workCountries.includes(country) ? "yes" : "no";
 };

@@ -22,6 +22,10 @@ export type FormField = {
     readonly required: boolean;
     /** The choices a select or a group of radios/checkboxes offers. */
     readonly options?: readonly string[];
+    /** Holds an answer now (unknown for custom dropdowns: counted as yes). */
+    readonly answered?: boolean;
+    /** The form marks it wrong: aria-invalid, or an error message beside it. */
+    readonly invalid?: boolean;
 };
 
 export type DocumentKind = "resume" | "cover-letter";
@@ -279,7 +283,8 @@ const RULES: readonly Rule[] = [
     },
     {test: /\bgit\s*hub\b/, kinds: TEXTUAL, pick: (f) => f.github || null},
     {
-        test: /\b(website|portfolio|personal site)\b/,
+        // Their own site, not an employer's in a history row.
+        test: /^(?!.*\b(company|employer)\b).*\b(website|portfolio|personal site)\b/,
         kinds: TEXTUAL,
         // A required website field takes the best link the resume has.
         pick: (f, field) =>
@@ -287,7 +292,8 @@ const RULES: readonly Rule[] = [
             (field.required ? f.github || f.linkedin || null : null),
     },
     {
-        test: /\bcurrent\s*(company|employer)\b|^org\b|\borganization\b/,
+        // "Company name" in a work-history row, not the person's name.
+        test: /\bcurrent\s*(company|employer)\b|^(company|employer)(\s*name)?\b(?!\s*(website|url|size|email|phone|address))|^org\b|\borganization\b/,
         kinds: ["text"],
         pick: (f) => f.currentCompany || null,
     },
@@ -323,7 +329,8 @@ const RULES: readonly Rule[] = [
         pick: (f) => f.location || null,
     },
     {
-        test: /\b(full\s*)?name\b/,
+        // Their name, never a company's, a school's or a referee's.
+        test: /^(?!.*\b(company|employer|school|university|institution|reference|referee|manager|recruiter|emergency)\b).*\b(full\s*)?name\b/,
         kinds: ["text"],
         pick: (f) => f.fullName || null,
     },

@@ -80,7 +80,8 @@ export default ({config}: {config: ExpoConfig}): ExpoConfig => ({
     },
     owner: EAS_OWNER,
     runtimeVersion: VERSION,
-    userInterfaceStyle: "automatic",
+    // The app has one light palette: native alerts and bars match it.
+    userInterfaceStyle: "light",
     plugins: [
         [
             "expo-router",

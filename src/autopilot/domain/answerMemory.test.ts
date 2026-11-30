@@ -54,6 +54,62 @@ describe("answer memory", () => {
         ).toBe("No");
     });
 
+    it("reuses a time zone given once, however the next form words it", () => {
+        // Filed under its own words before time zones had a topic.
+        const memory: AnswerMemory = {
+            "q:what is the time zone you most commonly operate in": {
+                key: "q:what is the time zone you most commonly operate in",
+                question: "What is the time zone you most commonly operate in?",
+                answer: "Pacific Time",
+                updatedAt: 1,
+            },
+        };
+        expect(recall(memory, "Time Zone")?.answer).toBe("Pacific Time");
+        expect(questionKey("Your timezone")).toBe("time-zone");
+    });
+
+    it("reads history rows from the resume each time, never from memory", () => {
+        // "Title" was a degree on the last form and is a job on this one.
+        const memory = remember({}, "Title", "Certificate", 1, "resume");
+        expect(
+            answerFromMemory([field({label: "Title"})], memory, {
+                company: "Coinbase",
+                resumeText: "",
+            }).steps
+        ).toEqual([]);
+        // A history row's start date is not when they can start.
+        expect(topicOf("Start date year")).not.toBe("start-date");
+        expect(topicOf("What is your earliest start date?")).toBe("start-date");
+    });
+
+    it("keeps a sponsorship answer to the place it was given for", () => {
+        const question =
+            "Will you require sponsorship for employment visa status now or in the future?";
+        const singapore = toPending(
+            field({label: question}),
+            "Remote - Singapore"
+        );
+        const memory = remember({}, question, "No", 1, "person", singapore.key);
+        expect(recall(memory, question, "Remote - Singapore")?.answer).toBe(
+            "No"
+        );
+        // A role in Toronto is another question: never the Singapore answer.
+        expect(recall(memory, question, "Toronto")).toBeNull();
+        expect(
+            answerFromMemory(
+                [
+                    field({
+                        label: question,
+                        kind: "select",
+                        options: ["Yes", "No"],
+                    }),
+                ],
+                memory,
+                {company: "Zip", resumeText: "", place: "Toronto"}
+            ).steps
+        ).toEqual([]);
+    });
+
     it("keeps employer-specific questions apart, and matches near-identical wording", () => {
         expect(questionKey("Why do you want to work at Ramp?")).not.toBe(
             questionKey("Why do you want to work at Notion?")

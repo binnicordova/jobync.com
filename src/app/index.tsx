@@ -1,8 +1,11 @@
 import {useAtomValue} from "jotai";
 import {useEffect, useRef, useState} from "react";
-import {ActivityIndicator, StyleSheet, TextInput, View} from "react-native";
+import {Alert, BackHandler, StyleSheet, View} from "react-native";
+import {useKeyboardState} from "react-native-keyboard-controller";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import {hybridInference} from "@/ai";
+import type {Application} from "@/autopilot/domain/application";
+import {situationOf} from "@/autopilot/domain/situation";
 import {BrowserView} from "@/browser/BrowserView/BrowserView";
 import type {
     BrowserNavigation,
@@ -11,24 +14,39 @@ import type {
 import {buildExtractionScript} from "@/browser/jobExtractionScript";
 import {isJobPostingUrl, toNavigableUrl} from "@/browser/jobPage";
 import {SEARCH_ENGINE} from "@/browser/searchEngine";
+import {AccessSheet} from "@/components/AccessSheet/AccessSheet";
+import {shouldAskForCodes} from "@/components/AccessSheet/whenToAsk";
 import {AnalyzeJobButton} from "@/components/AnalyzeJobButton/AnalyzeJobButton";
 import {AnswerOnceSheet} from "@/components/AnswerOnceSheet/AnswerOnceSheet";
-import {AutopilotPanel} from "@/components/AutopilotPanel/AutopilotPanel";
-import {Icon} from "@/components/Icon/Icon";
+import type {DenAction} from "@/components/Den/brief";
+import {Den} from "@/components/Den/Den";
+import {
+    besidePup,
+    denSlot,
+    type Frame,
+    PUP_BASE,
+    placementOf,
+    stageOf,
+} from "@/components/Den/stage";
 import {JobBottomSheet} from "@/components/JobBottomSheet/JobBottomSheet";
+import {PageBar} from "@/components/PageBar/PageBar";
+import {Pup} from "@/components/Pup/Pup";
+import {PupStage} from "@/components/Pup/PupStage";
 import {ResumeSetupSheet} from "@/components/ResumeSetupSheet/ResumeSetupSheet";
 import {SetupAnswersSheet} from "@/components/SetupAnswersSheet/SetupAnswersSheet";
-import {TouchableWrapper} from "@/components/TouchableWrapper/TouchableWrapper";
+import {TrailLogSheet} from "@/components/TrailLogSheet/TrailLogSheet";
 import {useAnalyzeJob} from "@/hooks/useAnalyzeJob";
 import {AUTO_RUN_INTERVAL_MS, useAutopilot} from "@/hooks/useAutopilot";
 import {useAutoTriage} from "@/hooks/useAutoTriage";
+import {useCodeAccess} from "@/hooks/useCodeAccess";
+import {useDen} from "@/hooks/useDen";
+import {usePup} from "@/hooks/usePup";
+import {usePupStory} from "@/hooks/usePupStory";
 import {useResumeProfileGate} from "@/hooks/useResumeProfileGate";
 import {lastAutopilotRunAtom} from "@/stores/autopilotStore";
-import {jobPhaseAtom} from "@/stores/jobAnalysisStore";
+import {jobPhaseAtom, sheetVisibleAtom} from "@/stores/jobAnalysisStore";
 import {userHasResumeProfileAtom} from "@/stores/user";
 import {theme} from "@/theme/colors";
-import {FONT_FAMILY} from "@/theme/fonts";
-import {SPACING} from "@/theme/spacing";
 
 const HOME_URL: string = SEARCH_ENGINE.home;
 const EXTRACTION_TIMEOUT_MS = 7000;
@@ -48,7 +66,7 @@ type JobContentErrorMessage = {
 };
 
 const HomeScreen = () => {
-    const {accent, background, text, lightness} = theme();
+    const {background} = theme();
     const insets = useSafeAreaInsets();
 
     const browserRef = useRef<BrowserViewHandle>(null);
@@ -82,22 +100,48 @@ const HomeScreen = () => {
         setPageUrl(url);
         setInputUrl(url);
     };
-    const autopilot = useAutopilot({
-        navigate,
-        inject: (script) => browserRef.current?.injectJavaScript(script),
-    });
+    // The companion hears the run's milestones as they happen: his body
+    // reacts, and his trail log keeps the story.
+    const pup = usePup();
+    const story = usePupStory();
+    const autopilot = useAutopilot(
+        {
+            navigate,
+            inject: (script) => browserRef.current?.injectJavaScript(script),
+        },
+        {
+            onMilestone: (milestone) => {
+                pup.onMilestone(milestone);
+                story.record(milestone);
+            },
+        }
+    );
     const hasProfile = useAtomValue(userHasResumeProfileAtom);
     const lastRun = useAtomValue(lastAutopilotRunAtom);
-    const [panelCollapsed, setPanelCollapsed] = useState(false);
+    const jobSheetVisible = useAtomValue(sheetVisibleAtom);
+    const access = useCodeAccess();
+    const typing = useKeyboardState((state) => state.isVisible);
+    const den = useDen(autopilot, story, hasProfile, access.on);
     // The web renders on the server first, where the saved queue isn't
     // readable; showing it only after mount keeps hydration consistent.
     const [mounted, setMounted] = useState(false);
     useEffect(() => setMounted(true), []);
-    const showPanel =
-        mounted &&
-        (autopilot.busy ||
-            autopilot.run.phase !== "idle" ||
-            autopilot.applications.length > 0);
+
+    // Where Hubert and the person are: his den, his trail, or a page.
+    const [browsing, setBrowsing] = useState(false);
+    const [logOpen, setLogOpen] = useState(false);
+    const [size, setSize] = useState<{width: number; height: number} | null>(
+        null
+    );
+    const [sheetTop, setSheetTop] = useState<number | null>(null);
+    const stage = stageOf({busy: autopilot.busy, browsing});
+    // A run takes the browser: whatever page the person had open, he's out.
+    useEffect(() => {
+        if (autopilot.busy) setBrowsing(false);
+    }, [autopilot.busy]);
+    const frame: Frame | null = size
+        ? {...size, top: insets.top, bottom: insets.bottom}
+        : null;
 
     // First launch: the resume is the only thing Jobync ever asks for.
     // biome-ignore lint/correctness/useExhaustiveDependencies: once, on launch
@@ -108,8 +152,10 @@ const HomeScreen = () => {
     // With a resume, the autopilot runs on its own: right after the import,
     // then again when the last run is half a day old.
     const startAutopilot = autopilot.start;
+    // He asks for what he needs to finish on his own first, then runs.
+    const accessPending = access.supported && !access.on && !access.asked;
     useEffect(() => {
-        if (!hasProfile || autopilot.busy) return;
+        if (!hasProfile || autopilot.busy || accessPending) return;
         if (autopilot.run.phase !== "idle") return;
         if (Date.now() - lastRun < AUTO_RUN_INTERVAL_MS) return;
         void startAutopilot();
@@ -119,9 +165,86 @@ const HomeScreen = () => {
         autopilot.busy,
         autopilot.run.phase,
         startAutopilot,
+        accessPending,
     ]);
 
     const currentUrl = navState?.url ?? HOME_URL;
+
+    /** Opens what he brought back; a page puts the person on it. */
+    const openApplication = (application: Application) => {
+        // It may have gone through: sending twice is the person's call.
+        if (situationOf(application) === "check-email") {
+            Alert.alert(
+                "Send again?",
+                "Only if no confirmation email arrived. Twice can look careless.",
+                [
+                    {text: "Cancel", style: "cancel"},
+                    {
+                        text: "Send again",
+                        onPress: () => void autopilot.retry(application),
+                    },
+                ]
+            );
+            return;
+        }
+        if (autopilot.open(application) === "page") setBrowsing(true);
+    };
+
+    const onDenAction = (action: DenAction) => {
+        switch (action.kind) {
+            case "add-resume":
+                requireProfile(() => undefined);
+                return;
+            case "answer":
+                autopilot.openSheet();
+                return;
+            case "open":
+                openApplication(action.application);
+                return;
+            case "search":
+                void autopilot.start();
+                return;
+            case "stop":
+                autopilot.stop();
+        }
+    };
+
+    /** A tap does what his pose is about; on a page, it brings you home. */
+    const onPupPress = () => {
+        if (stage === "page") {
+            setBrowsing(false);
+            return;
+        }
+        switch (pup.intent) {
+            case "open":
+                // Mid-run the browser is the autopilot's.
+                if (pup.subjectApplication && !autopilot.busy) {
+                    openApplication(pup.subjectApplication);
+                }
+                return;
+            case "answer":
+                autopilot.openSheet();
+                return;
+            case "code":
+            case "greet":
+                // The code box is under him already; a greeting is his tilt.
+                return;
+        }
+    };
+
+    // Android's back button walks back through the page, then home to him.
+    useEffect(() => {
+        if (stage !== "page") return;
+        const subscription = BackHandler.addEventListener(
+            "hardwareBackPress",
+            () => {
+                if (navState?.canGoBack) browserRef.current?.goBack();
+                else setBrowsing(false);
+                return true;
+            }
+        );
+        return () => subscription.remove();
+    }, [stage, navState?.canGoBack]);
 
     const clearExtractionTimeout = () => {
         if (!extractionTimerRef.current) return;
@@ -164,6 +287,7 @@ const HomeScreen = () => {
         // While the autopilot runs, it does the reading; the device model
         // serves one request at a time.
         if (autopilot.busy) return;
+        if (stage === "page") pup.notice();
         if (isJobPostingUrl(currentUrl) && autoTriage.wants(currentUrl)) {
             readPage("auto");
         }
@@ -245,85 +369,56 @@ const HomeScreen = () => {
         }
     };
 
-    // Show FAB only when a job is detected and the sheet isn't open/analyzing
     const showFab =
+        stage === "page" &&
         jobDetected &&
-        (phase === "idle" || phase === "detected") &&
-        !autopilot.busy &&
-        (!showPanel || panelCollapsed);
+        (phase === "idle" || phase === "detected");
+    const askingAccess =
+        mounted &&
+        shouldAskForCodes({
+            ...access,
+            hasProfile,
+            busy: autopilot.busy,
+            otherSheet:
+                autopilot.sheetOpen ||
+                autopilot.setupOpen ||
+                jobSheetVisible ||
+                resumeSheetProps.visible ||
+                logOpen,
+        });
+    // A sheet with its own Hubert on top, or the keyboard: he steps away
+    // while you type, and comes back when it goes.
+    const away =
+        typing ||
+        autopilot.sheetOpen ||
+        autopilot.setupOpen ||
+        jobSheetVisible ||
+        resumeSheetProps.visible ||
+        askingAccess;
 
     return (
-        <View style={[screenStyles.root, {backgroundColor: background}]}>
-            {/* ── Address bar ─────────────────────────────────────────── */}
-            <View
-                style={[
-                    screenStyles.addressBar,
-                    {
-                        backgroundColor: background,
-                        borderBottomColor: lightness,
-                        paddingTop: insets.top + SPACING[2],
-                    },
-                ]}
-            >
-                <View
-                    style={[
-                        screenStyles.urlPill,
-                        {backgroundColor: `${lightness}88`},
-                    ]}
-                >
-                    <Icon name="lock-outline" size={12} color={`${text}88`} />
-                    <TextInput
-                        style={[screenStyles.urlInput, {color: `${text}aa`}]}
-                        value={inputUrl}
-                        onChangeText={setInputUrl}
-                        onSubmitEditing={handleUrlSubmit}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        keyboardType="url"
-                        returnKeyType="go"
-                        selectTextOnFocus
-                        numberOfLines={1}
-                    />
-                    {loading && (
-                        <ActivityIndicator
-                            size="small"
-                            color={accent}
-                            style={{marginLeft: SPACING[1]}}
-                        />
-                    )}
-                </View>
-
-                <View style={screenStyles.navButtons}>
-                    <TouchableWrapper
-                        onPress={() => browserRef.current?.goBack()}
-                        disabled={!navState?.canGoBack}
-                        style={[
-                            screenStyles.navBtn,
-                            {opacity: navState?.canGoBack ? 1 : 0.35},
-                        ]}
-                    >
-                        <Icon name="chevron-left" size={22} color={text} />
-                    </TouchableWrapper>
-                    <TouchableWrapper
-                        onPress={() => browserRef.current?.goForward()}
-                        disabled={!navState?.canGoForward}
-                        style={[
-                            screenStyles.navBtn,
-                            {opacity: navState?.canGoForward ? 1 : 0.35},
-                        ]}
-                    >
-                        <Icon name="chevron-right" size={22} color={text} />
-                    </TouchableWrapper>
-                    <TouchableWrapper
-                        onPress={() => browserRef.current?.reload()}
-                        style={screenStyles.navBtn}
-                    >
-                        <Icon name="refresh" size={20} color={text} />
-                    </TouchableWrapper>
-                </View>
-            </View>
-
-            {/* ── Browser: WebView on iOS/Android, proxied frame on web ── */}
+        <View
+            style={[screenStyles.root, {backgroundColor: background}]}
+            onLayout={(event) => {
+                const {width, height} = event.nativeEvent.layout;
+                setSize({width, height});
+            }}
+        >
+            {/* ── The page: his run to watch, or the person's to use ───── */}
+            <PageBar
+                mode={stage === "page" ? "browse" : "watch"}
+                topInset={insets.top}
+                url={currentUrl}
+                inputUrl={inputUrl}
+                onChangeUrl={setInputUrl}
+                onSubmitUrl={handleUrlSubmit}
+                // Under the den nobody sees it, and a spinner never lets the screen rest.
+                loading={loading && stage !== "den"}
+                canGoBack={Boolean(navState?.canGoBack)}
+                onBack={() => browserRef.current?.goBack()}
+                onReload={() => browserRef.current?.reload()}
+                onHome={() => setBrowsing(false)}
+            />
             <BrowserView
                 ref={browserRef}
                 url={pageUrl}
@@ -334,57 +429,85 @@ const HomeScreen = () => {
                 onMessage={handlePageMessage}
             />
 
-            {/* ── Analyze Job: shows the on-device verdict when there is one */}
-            {showFab && (
+            {showFab && frame && (
                 <AnalyzeJobButton
                     onPress={handleAnalyze}
                     busy={isExtracting}
-                    bottom={insets.bottom + (showPanel ? 72 : SPACING[5])}
+                    {...besidePup(frame)}
                     verdict={autoTriage.verdictFor(currentUrl)}
                 />
             )}
 
-            {/* ── Autopilot queue, under the page it is reading ───────── */}
-            {showPanel && (
-                <AutopilotPanel
-                    run={autopilot.run}
-                    busy={autopilot.busy}
-                    applications={autopilot.applications}
+            {/* ── His place: the whole screen, or the ground under the run ── */}
+            {mounted && frame && stage !== "page" && (
+                <Den
+                    stage={stage}
+                    brief={den.brief}
+                    notice={den.notice}
+                    slot={denSlot(frame)}
+                    topInset={insets.top}
                     bottomInset={insets.bottom}
-                    canSubmit={autopilot.canSubmit}
-                    rehearsal={autopilot.mode === "rehearse"}
-                    collapsed={panelCollapsed}
-                    waitingAnswers={autopilot.waitingQuestions.length}
-                    waitingApplications={
-                        new Set(
-                            autopilot.waitingQuestions.flatMap(
-                                (question) => question.applicationIds
-                            )
-                        ).size
+                    stats={den.stats}
+                    storyLabel={den.storyLabel}
+                    first={den.first}
+                    logCount={autopilot.applications.length}
+                    code={
+                        autopilot.codeWait
+                            ? {
+                                  readerAvailable: access.supported,
+                                  readerOn: access.on,
+                                  onAllowReading: access.allow,
+                                  onSubmit: autopilot.submitCode,
+                              }
+                            : null
                     }
-                    onAnswer={autopilot.openSheet}
+                    onAction={onDenAction}
+                    onLog={() => setLogOpen(true)}
+                    onBrowse={() => setBrowsing(true)}
                     onEditAnswers={autopilot.openSetup}
-                    codeWait={autopilot.codeWait}
-                    codeReaderAvailable={autopilot.codeReaderAvailable}
-                    codeReaderOn={autopilot.codeReaderOn}
-                    onAllowCodeReading={autopilot.allowCodeReading}
-                    onSubmitCode={autopilot.submitCode}
-                    onToggle={() => setPanelCollapsed((value) => !value)}
-                    onStop={autopilot.stop}
-                    onStart={() => void autopilot.start()}
-                    onOpen={(application) => {
-                        const reason = application.handoff?.reason;
-                        if (reason === "code") {
-                            // Send it again: a fresh code arrives and is read.
-                            void autopilot.retry(application);
-                        } else if (reason === "questions") {
-                            autopilot.openSheet();
-                        } else if (application.status === "needs-you") {
-                            void autopilot.prefill(application);
-                        } else {
-                            navigate(application.posting.postingUrl);
+                    onSheetTop={setSheetTop}
+                />
+            )}
+
+            {/* ── Hubert: one of him, walking between his places ─────── */}
+            {mounted && frame && (
+                <PupStage
+                    placement={placementOf(stage, frame, {
+                        sheetTop,
+                        travel: pup.travel,
+                    })}
+                    away={away}
+                >
+                    <Pup
+                        pose={pup.pose}
+                        label={
+                            stage === "page"
+                                ? `${pup.label} Tap to go back to him.`
+                                : pup.label
                         }
-                    }}
+                        size={PUP_BASE}
+                        panting={pup.panting}
+                        night={pup.night}
+                        seed={pup.seed}
+                        still={pup.still}
+                        onPress={onPupPress}
+                        onLongPress={pup.toggleSound}
+                        longPressLabel={
+                            pup.soundOn
+                                ? "Turn his sounds off"
+                                : "Turn his sounds on"
+                        }
+                    />
+                </PupStage>
+            )}
+
+            {mounted && (
+                <TrailLogSheet
+                    visible={logOpen}
+                    chapters={story.chapters}
+                    applications={autopilot.applications}
+                    onOpen={openApplication}
+                    onClose={() => setLogOpen(false)}
                 />
             )}
 
@@ -394,7 +517,10 @@ const HomeScreen = () => {
                     visible={autopilot.setupOpen}
                     initial={autopilot.standing}
                     homeCountry={autopilot.homeCountry}
-                    onSave={autopilot.saveStanding}
+                    onSave={(answers) => {
+                        story.taught();
+                        autopilot.saveStanding(answers);
+                    }}
                     onClose={autopilot.closeSetup}
                 />
             )}
@@ -404,12 +530,21 @@ const HomeScreen = () => {
                 <AnswerOnceSheet
                     visible={autopilot.sheetOpen}
                     questions={autopilot.waitingQuestions}
-                    onSave={(answers) => void autopilot.saveAnswers(answers)}
+                    onSave={(answers) => {
+                        story.taught();
+                        void autopilot.saveAnswers(answers);
+                    }}
                     onClose={autopilot.closeSheet}
                 />
             )}
 
-            {/* ── Bottom Sheet ─────────────────────────────────────────── */}
+            {/* ── The one access he needs to finish alone, asked once ──── */}
+            <AccessSheet
+                visible={askingAccess}
+                onAllow={access.allow}
+                onLater={access.later}
+            />
+
             <JobBottomSheet />
             <ResumeSetupSheet {...resumeSheetProps} />
         </View>
@@ -419,38 +554,6 @@ const HomeScreen = () => {
 const screenStyles = StyleSheet.create({
     root: {
         flex: 1,
-    },
-    addressBar: {
-        flexDirection: "row",
-        alignItems: "flex-end",
-        paddingBottom: SPACING[2],
-        paddingHorizontal: SPACING[3],
-        borderBottomWidth: 1,
-        gap: SPACING[2],
-    },
-    urlPill: {
-        flex: 1,
-        flexDirection: "row",
-        alignItems: "center",
-        paddingHorizontal: SPACING[3],
-        paddingVertical: SPACING[1.5],
-        borderRadius: 10,
-        gap: SPACING[1],
-    },
-    urlInput: {
-        flex: 1,
-        fontSize: 12,
-        fontFamily: FONT_FAMILY.LATO_REGULAR,
-        padding: 0,
-        margin: 0,
-    },
-    navButtons: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: SPACING[1],
-    },
-    navBtn: {
-        padding: SPACING[1],
     },
     webview: {
         flex: 1,

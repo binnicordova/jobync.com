@@ -1,84 +1,20 @@
 import {StyleSheet} from "react-native";
-import {FONT_FAMILY} from "@/theme/fonts";
 import {SPACING} from "@/theme/spacing";
+import {TYPE} from "@/theme/type";
 
 export const styles = StyleSheet.create({
-    overlay: {
+    screen: {
         flex: 1,
-        justifyContent: "flex-end",
-        backgroundColor: "rgba(10, 17, 31, 0.44)",
+        paddingHorizontal: SPACING[6],
+        justifyContent: "space-between",
     },
-    sheet: {
-        borderTopLeftRadius: 28,
-        borderTopRightRadius: 28,
-        paddingHorizontal: SPACING[5],
-        paddingTop: SPACING[4],
-        paddingBottom: SPACING[7],
-        minHeight: 340,
-    },
-    handle: {
-        width: 64,
-        height: 8,
-        borderRadius: 999,
-        alignSelf: "center",
-        marginBottom: SPACING[6],
-    },
-    iconContainer: {
-        width: 96,
-        height: 96,
-        borderRadius: 28,
-        alignSelf: "center",
+    scene: {
+        flex: 1,
         alignItems: "center",
         justifyContent: "center",
-        marginBottom: SPACING[5],
-    },
-    title: {
-        textAlign: "center",
-        fontSize: 26,
-        lineHeight: 32,
-        fontFamily: FONT_FAMILY.LATO_BOLD,
-        marginBottom: SPACING[3],
-    },
-    description: {
-        textAlign: "center",
-        fontSize: 15,
-        lineHeight: 26,
-        fontFamily: FONT_FAMILY.LATO_REGULAR,
-        marginBottom: SPACING[5],
-    },
-    chooseButton: {
-        borderRadius: 18,
-        minHeight: 62,
-        alignItems: "center",
-        justifyContent: "center",
-        flexDirection: "row",
         gap: SPACING[2],
     },
-    chooseButtonText: {
-        color: "#ffffff",
-        fontSize: 18,
-        fontFamily: FONT_FAMILY.LATO_BOLD,
-    },
-    notNowButton: {
-        alignSelf: "center",
-        paddingVertical: SPACING[3],
-        paddingHorizontal: SPACING[5],
-        marginTop: SPACING[2],
-    },
-    notNowText: {
-        fontSize: 15,
-        fontFamily: FONT_FAMILY.LATO_REGULAR,
-    },
-    loadingContent: {
-        flex: 1,
-        justifyContent: "center",
-        alignItems: "center",
-        gap: SPACING[4],
-        paddingBottom: SPACING[6],
-    },
-    loadingText: {
-        fontSize: 18,
-        fontFamily: FONT_FAMILY.LATO_REGULAR,
-        textAlign: "center",
-    },
+    title: {...TYPE.largeTitle, textAlign: "center", marginTop: SPACING[6]},
+    description: {...TYPE.body, textAlign: "center"},
+    actions: {gap: SPACING[1]},
 });
