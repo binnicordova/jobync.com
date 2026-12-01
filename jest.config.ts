@@ -7,6 +7,9 @@ import type {Config} from "jest";
 const config: Config = {
     preset: "jest-expo",
     setupFiles: ["<rootDir>/jest.setup.ts"],
+    // Agent worktrees under .claude/ hold other copies of the tests.
+    testPathIgnorePatterns: ["/node_modules/", "<rootDir>/.claude/"],
+    modulePathIgnorePatterns: ["<rootDir>/.claude/"],
     verbose: true,
     transformIgnorePatterns: [
         "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|@testing-library|chalk|ansi-styles)",

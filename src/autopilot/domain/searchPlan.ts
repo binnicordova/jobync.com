@@ -62,7 +62,10 @@ const includesWord = (haystack: string, needle: string) => {
     return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`).test(haystack);
 };
 
-const isRemote = (lead: Lead) =>
+/** The words that say what a job is: no stop words, no seniority. */
+export const roleWords = (value: string): string[] => words(value);
+
+export const isRemote = (lead: Pick<Lead, "location" | "title">) =>
     /\bremote\b|\banywhere\b/i.test(`${lead.location} ${lead.title}`);
 
 /** How strongly a title says "this is one of the plan's roles", 0 to 1. */
@@ -114,7 +117,9 @@ export const rankLeads = (
     leads: readonly Lead[],
     limit: number,
     now = Date.now(),
-    reach: Reach = () => "unknown"
+    reach: Reach = () => "unknown",
+    /** What replies taught (see learning.ts): reorders fits, never admits a misfit. */
+    boost: (lead: Lead) => number = () => 0
 ): RankedLead[] => {
     const ranked = leads
         .filter((lead) => locationFits(plan, lead))
@@ -133,7 +138,12 @@ export const rankLeads = (
             return {
                 lead,
                 title,
-                score: title * 0.6 + skills * 0.3 + freshness + reachable,
+                score:
+                    title * 0.6 +
+                    skills * 0.3 +
+                    freshness +
+                    reachable +
+                    boost(lead),
             };
         })
         .filter((item) => item.title >= 0.5)

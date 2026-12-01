@@ -32,6 +32,7 @@ import {eligibilityGate, languageGate} from "../domain/eligibilityGate";
 import type {FillStep, FormField} from "../domain/formFill";
 import {applicantFacts, type DocumentKind, planFill} from "../domain/formFill";
 import {type BoardRef, dedupeLeads, type Lead} from "../domain/lead";
+import {boostFor, learn} from "../domain/learning";
 import {guardPosting} from "../domain/postingGuard";
 import {rankLeads, type SearchPlan} from "../domain/searchPlan";
 import {
@@ -468,12 +469,15 @@ export class ScoutRun {
         );
         const standing = this.ports.standing();
         const home = standing.workCountries[0] ?? null;
+        // What employers answered so far moves similar postings up or down.
+        const lessons = learn(this.applications, this.ports.now());
         return rankLeads(
             plan,
             fresh,
             this.settings.maxLeads,
             this.ports.now(),
-            (lead) => reachOf(lead.location, standing, home)
+            (lead) => reachOf(lead.location, standing, home),
+            (lead) => boostFor(lessons, lead)
         ).map((item) => item.lead);
     }
 

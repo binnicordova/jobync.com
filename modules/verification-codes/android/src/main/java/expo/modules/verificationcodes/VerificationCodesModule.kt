@@ -25,6 +25,18 @@ class VerificationCodesModule : Module() {
       context.startActivity(intent)
     }
 
+    /** Employer replies kept on the phone since `sinceMs` (mail apps only). */
+    Function("replies") { sinceMs: Double ->
+      ReplyStore.since(context, sinceMs.toLong()).map {
+        mapOf("app" to it.app, "title" to it.title, "text" to it.text, "postedAt" to it.postedAt.toDouble())
+      }
+    }
+
+    /** Deletes the replies Aroo has read, up to `untilMs`. */
+    Function("forgetReplies") { untilMs: Double ->
+      ReplyStore.forget(context, untilMs.toLong())
+    }
+
     /** Notifications that mention a code, posted at or after `sinceMs`. */
     Function("recent") { sinceMs: Double ->
       CodeListenerService.since(sinceMs.toLong()).map {

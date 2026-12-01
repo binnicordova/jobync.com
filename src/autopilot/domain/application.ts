@@ -1,6 +1,7 @@
 import type {InferenceSource} from "@/ai";
 import type {EvidencedClaim} from "@/career/domain/evidence";
 import type {JobAnalysis, JobVerdict} from "@/models/job";
+import type {EmployerReply} from "./employerReply";
 import type {Board, Lead} from "./lead";
 
 /**
@@ -89,6 +90,11 @@ export type Application = {
     readonly handoff?: Handoff;
     readonly error?: string;
     readonly sentAt?: number;
+    /**
+     * What the employer answered after the application went out, read on
+     * the phone from the reply's notification. Only the verdict is kept.
+     */
+    readonly reply?: EmployerReply;
     readonly updatedAt: number;
 };
 
@@ -340,6 +346,27 @@ export const sendAgain = (application: Application, now = Date.now()) => {
         );
     }
     return move(application, "submitting", {handoff: undefined}, now);
+};
+
+/**
+ * The employer answered. Only a sent application can get an answer, the
+ * status stays Sent, and an offer is never replaced by a later message.
+ */
+export const recordReply = (
+    application: Application,
+    reply: EmployerReply,
+    now = Date.now()
+): Application => {
+    if (application.status !== "sent") {
+        throw new ApplicationRuleError(
+            "Only a sent application can have an employer's reply"
+        );
+    }
+    const current = application.reply;
+    if (current && (current.kind === "offer" || current.at >= reply.at)) {
+        return application;
+    }
+    return {...application, reply, updatedAt: now};
 };
 
 export const isFinished = (application: Application) =>

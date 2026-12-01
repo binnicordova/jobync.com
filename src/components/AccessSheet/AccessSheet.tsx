@@ -38,16 +38,16 @@ export const AccessSheet = ({visible, onAllow, onLater}: Props) => {
         >
             <PupPerch
                 pose="beg"
-                label={`${PUP_NAME} asks to read security codes.`}
+                label={`${PUP_NAME} asks to read security codes and employer replies.`}
             />
             <Text
                 accessibilityRole="header"
                 style={[TYPE.title3, {color: text}]}
             >
-                {`Let ${PUP_NAME} read codes`}
+                {`Let ${PUP_NAME} read job mail`}
             </Text>
             <Text style={[styles.note, {color: LABEL.secondary}]}>
-                {`Some employers email a code after you apply. ${PUP_NAME} reads it from the notification and finishes on his own. Only codes, only on this phone.`}
+                {`Some employers email a code after you apply. ${PUP_NAME} reads it from the notification and finishes on his own, and reads their replies to learn which jobs answer you. Only codes and job mail, only on this phone.`}
             </Text>
             <Text style={[styles.step, {color: LABEL.secondary}]}>
                 Next, turn on Aroo in the list.

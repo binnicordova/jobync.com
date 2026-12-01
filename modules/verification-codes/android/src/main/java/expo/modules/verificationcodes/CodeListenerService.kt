@@ -6,9 +6,12 @@ import android.service.notification.StatusBarNotification
 
 /**
  * Keeps, in memory only, the last few notifications that mention a code
- * (an email preview, an SMS, a WhatsApp message), for 20 minutes. Nothing is
- * written to disk and nothing leaves the phone; Jobync's form step reads the
- * code it is waiting for and ignores the rest.
+ * (an email preview, an SMS, a WhatsApp message), for 20 minutes; Aroo's form
+ * step reads the code it is waiting for and ignores the rest.
+ *
+ * It also hands mail about a job application to ReplyStore, so Aroo can
+ * learn what employers answered even when the reply arrives while the app is
+ * closed. Nothing leaves the phone.
  */
 class CodeListenerService : NotificationListenerService() {
   override fun onNotificationPosted(sbn: StatusBarNotification) {
@@ -20,6 +23,9 @@ class CodeListenerService : NotificationListenerService() {
       extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString("\n")
     ).joinToString("\n")
     val all = "$title\n$text"
+    if (sbn.packageName in ReplyStore.MAIL_APPS && ReplyStore.REPLY_HINT.containsMatchIn(all)) {
+      ReplyStore.add(applicationContext, ReplyStore.Reply(sbn.packageName, title, text, System.currentTimeMillis()))
+    }
     if (!CODE_HINT.containsMatchIn(all)) return
     synchronized(recent) {
       recent.add(Entry(sbn.packageName, title, text, System.currentTimeMillis()))

@@ -116,5 +116,8 @@ export const usePupStory = () => {
         record,
         /** The person answered his questions: they taught him. */
         taught: () => first("answer"),
+        /** An employer answered an application he sent. */
+        heard: (kind: "interview" | "offer", company: string, at: number) =>
+            first(kind, company, at),
     };
 };

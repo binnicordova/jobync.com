@@ -44,6 +44,7 @@ import {AUTO_RUN_INTERVAL_MS, useAutopilot} from "@/hooks/useAutopilot";
 import {useAutoTriage} from "@/hooks/useAutoTriage";
 import {useCodeAccess} from "@/hooks/useCodeAccess";
 import {useDen} from "@/hooks/useDen";
+import {useEmployerReplies} from "@/hooks/useEmployerReplies";
 import {useOpening} from "@/hooks/useOpening";
 import {usePup} from "@/hooks/usePup";
 import {usePupStory} from "@/hooks/usePupStory";
@@ -109,6 +110,8 @@ const HomeScreen = () => {
     // reacts, and his trail log keeps the story.
     const pup = usePup();
     const story = usePupStory();
+    // What employers answered: the trail log shows it, the next run learns from it.
+    useEmployerReplies(story.heard);
     const autopilot = useAutopilot(
         {
             navigate,
