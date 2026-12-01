@@ -5,6 +5,7 @@ import {
     topicOf,
 } from "./answerMemory";
 import type {FillStep, FormField} from "./formFill";
+import {payRangeOf} from "./pay";
 
 /**
  * What nearly every application form asks and no resume says, answered once
@@ -516,49 +517,16 @@ export const mergeStanding = (
     return merged as StandingAnswers;
 };
 
-const AMOUNT =
-    /([$€£]|usd|eur|gbp|cad|mxn|brl|pen)?\s?(\d{2,3}(?:[,.]\d{3})+|\d{2,3}\s?k)\b/gi;
-
-const toNumber = (raw: string) => {
-    const value = raw.toLowerCase().replace(/\s/g, "");
-    if (value.endsWith("k")) return Number(value.slice(0, -1)) * 1000;
-    return Number(value.replace(/[,.]/g, ""));
-};
-
 /**
  * The salary range a posting states ("$150,000 - $190,000", "USD 120k–160k"),
  * as a midpoint answer in the posting's own currency. Null when it states none.
  */
 export const salaryFromPosting = (posting: string): string | null => {
-    const lines = posting
-        .split(/\n/)
-        .filter((line) =>
-            /salary|compensation|pay|range|base|\$|€|£|usd|eur/i.test(line)
-        );
-    for (const line of lines) {
-        const amounts = [...line.matchAll(AMOUNT)]
-            .map((match) => ({
-                currency: match[1] ?? "",
-                value: toNumber(match[2]),
-            }))
-            .filter((item) => item.value >= 10_000 && item.value <= 2_000_000);
-        if (amounts.length >= 2) {
-            const [low, high] = [amounts[0].value, amounts[1].value].sort(
-                (a, b) => a - b
-            );
-            const middle = Math.round((low + high) / 2 / 1000) * 1000;
-            const symbol = amounts[0].currency || amounts[1].currency;
-            const code = /€|eur/i.test(symbol)
-                ? "EUR"
-                : /£|gbp/i.test(symbol)
-                  ? "GBP"
-                  : /cad/i.test(symbol)
-                    ? "CAD"
-                    : "USD";
-            return `${middle.toLocaleString("en-US")} ${code} per year`;
-        }
-    }
-    return null;
+    const range = payRangeOf(posting);
+    if (!range) return null;
+    const middle = Math.round((range.low + range.high) / 2 / 1000) * 1000;
+    // Most postings that print a bare "$" or no symbol at all mean dollars.
+    return `${middle.toLocaleString("en-US")} ${range.currency ?? "USD"} per year`;
 };
 
 /**

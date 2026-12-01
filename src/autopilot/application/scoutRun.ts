@@ -28,11 +28,13 @@ import {
     startSubmitting,
 } from "../domain/application";
 import {DEFAULT_WEEKLY_BUDGET, remainingBudget} from "../domain/budget";
+import {aimUp, isOneLevelUp} from "../domain/careerStep";
 import {eligibilityGate, languageGate} from "../domain/eligibilityGate";
 import type {FillStep, FormField} from "../domain/formFill";
 import {applicantFacts, type DocumentKind, planFill} from "../domain/formFill";
 import {type BoardRef, dedupeLeads, type Lead} from "../domain/lead";
 import {boostFor, learn} from "../domain/learning";
+import {payFloorOf, payNudge} from "../domain/pay";
 import {guardPosting} from "../domain/postingGuard";
 import {rankLeads, type SearchPlan} from "../domain/searchPlan";
 import {
@@ -283,8 +285,11 @@ export class ScoutRun {
     async run(data: UserResumeData, signal: AbortSignal): Promise<void> {
         try {
             this.phase("planning", "Reading your resume for job titles");
-            const {plan, source} = await this.ports.plan(data);
+            const planned = await this.ports.plan(data);
             this.check(signal);
+            // The next level up from the resume's current title joins the plan.
+            const plan = aimUp(planned.plan, data.profile.currentTitle);
+            const source = planned.source;
             this.emit({type: "plan", plan, source});
 
             this.phase(
@@ -471,13 +476,16 @@ export class ScoutRun {
         const home = standing.workCountries[0] ?? null;
         // What employers answered so far moves similar postings up or down.
         const lessons = learn(this.applications, this.ports.now());
+        // A published range above the asked pay lifts a posting a little.
+        const floor = payFloorOf(standing.salary);
         return rankLeads(
             plan,
             fresh,
             this.settings.maxLeads,
             this.ports.now(),
             (lead) => reachOf(lead.location, standing, home),
-            (lead) => boostFor(lessons, lead)
+            (lead) => boostFor(lessons, lead) + payNudge(floor, lead.text),
+            (lead) => isOneLevelUp(plan, lead.title)
         ).map((item) => item.lead);
     }
 

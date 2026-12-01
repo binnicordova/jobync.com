@@ -34,7 +34,7 @@ export type BoardDiscoveryPort = (
 ) => Promise<BoardRef[]>;
 
 const QUESTION = (plan: SearchPlan) =>
-    `Find companies that are hiring now for these roles: ${plan.roles.join(", ")}.${
+    `Find companies that are hiring now for these roles: ${[...plan.roles, ...(plan.step?.roles ?? [])].join(", ")}.${
         plan.locations.length
             ? ` The candidate is in ${plan.locations.join(" / ")}${plan.remoteOk ? " and also open to remote roles" : ""}.`
             : ""
