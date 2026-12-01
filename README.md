@@ -19,11 +19,13 @@ It runs on Android, iOS and the web from one Expo codebase, and it uses [Firebas
 ## Meet Aroo
 
 <p align="center">
-  <img src="./docs/images/hubert-den.png" width="24%" alt="Aroo's den: one question waits, the Answer button, and the last trail in three numbers: 4 sent, 4 found, 7 read" />
-  <img src="./docs/images/hubert-asks-once.png" width="24%" alt="Aroo begs on the edge of the sheet: one answer needed, asked by Coinbase, with the keyboard up" />
-  <img src="./docs/images/hubert-your-answers.png" width="24%" alt="Your answers: the salary question scrolled into view above the keyboard" />
-  <img src="./docs/images/hubert-trail-log.png" width="24%" alt="The trail log: his firsts with the person, then every posting with a coloured status" />
+  <img src="./docs/images/aroo-den.png" width="24%" alt="Aroo's den: three applications need you, the Open Alan button, and the last trail in three numbers: 6 sent, 3 found, 5 read" />
+  <img src="./docs/images/aroo-evidence.png" width="24%" alt="On the trail: Aroo walks under a live posting whose matching lines are marked yellow, reading 5 of 8 with 2 found" />
+  <img src="./docs/images/aroo-your-answers.png" width="24%" alt="Your answers: filled in from the resume, with Aroo perched on the sheet" />
+  <img src="./docs/images/aroo-trail-log.png" width="24%" alt="The trail log: his firsts with the person, then every posting with a coloured status" />
 </p>
+
+<sub>Real captures from a Galaxy A26, with the rehearsal build's label and the system bars removed.</sub>
 
 An autopilot that applies in your name has to be readable at a glance. So the agent has a body, and that body is the home screen: you see what the app is doing by looking at Aroo, the way Duolingo's lessons live around Duo.
 
@@ -49,7 +51,23 @@ He lives in three places: his **den** (the home screen: what waits on you, the o
 
 He feels alive without asking to be looked after: he breathes, blinks at random, fidgets only while resting, and his ears hang on springs that lag behind every head move. Everything pauses in the background, and Reduce Motion gives still poses.
 
+**The opening.** The launch screen is Aroo at rest, rendered from the same drawing, and the app's first frame lands on it exactly. If a search ended while you weren't looking, he replays it once on the way to his den: a sniff while **Read** counts up, a point for **Found**, a bay for **Sent**, each only when its number is above zero ([`opening.ts`](src/companion/domain/opening.ts)). Otherwise he greets you after hours away, or walks straight home. A tap skips it, it stays under 2.3 s, and Reduce Motion or a screen reader skips it entirely. A replayed bay still means an employer confirmed it: it only comes from the trail's sends.
+
 The screens around him follow Apple's Human Interface Guidelines: the system font on one type scale, labels at three strengths of one ink, press feedback on touch-down, and critically damped springs. Every sheet shares one frame that rises with the keyboard frame by frame ([react-native-keyboard-controller](https://github.com/kirillzyusko/react-native-keyboard-controller)) and keeps clear of the status bar, the home indicator and Android's navigation bar. The code is in [`src/companion`](src/companion): `domain/` holds poses, cues and the story, pure and tested, and `application/fromAutopilot.ts` is the only file that reads the autopilot.
+
+## Name, logo and colours
+
+<p align="center">
+  <img src="./assets/icon.png" width="14%" alt="The app icon: Aroo's profile head on the evidence yellow" />
+  <img src="./assets/icon-dark.png" width="14%" alt="The dark icon: the same head on the system's dark ground" />
+  <img src="./assets/adaptive-monochrome.png" width="14%" alt="The one-colour icon for themed and tinted modes: the ear stands apart by a gap" />
+  <img src="./resources/store/android/feature-graphic-en.png" width="50%" alt="The Play feature graphic: the aroo wordmark, a pup that applies for you, and Aroo baying" />
+</p>
+
+- **The name** is his bay, the sound he makes only when an employer confirms an application. It replaced Jobync (hard to spell from hearing, lost among Job-plus-X names) and Hubert (hubert.ai is an AI that interviews candidates for employers). Package IDs and the URL scheme keep the old name so installs and links keep working.
+- **The mark** is his profile head, because side-on is what reads as a bloodhound: the ear longer than his head and the dropped lip. In themed and tinted icons, where colour is stripped, those two shapes carry him alone.
+- **The colours** each have one job: the near-black of his nose for text, the liver brown of his ear for what you press, the evidence yellow for the posting's own words and the icon's field, green only for Sent, red only for failures and stopping ([`colors.ts`](src/theme/colors.ts)).
+- **One source.** [`scripts/pup-art.mjs`](scripts/pup-art.mjs) draws every icon, the launch image and the store art from the app's own rig ([`pupParts.tsx`](src/components/Pup/pupParts.tsx)), so artwork never drifts from the pup you see: `bun run generate:branding`. Store screenshots in English and Spanish live in [`resources/store`](resources/store).
 
 ## Aroo on a real phone and in Chrome
 
@@ -207,9 +225,12 @@ src/autopilot/              Search, judge, write and apply
                             standing answers, answer memory, submit policy (pure)
   application/              One run (scoutRun), answering with the models, receipts
   infrastructure/           Job-board clients, discovery, page scripts
-src/companion/              Aroo: poses, cues and the story (pure), read from
-                            the autopilot in one anti-corruption file
+src/companion/              Aroo: poses, cues, the story and the opening (pure),
+                            read from the autopilot in one anti-corruption file
 modules/firebase-hybrid/    Local Expo module: Firebase AI Logic hybrid on Android
+scripts/pup-art.mjs         Icons, launch image and store art from the pup's rig
+assets/brand/               Logo masters: mark, one-colour mark, wordmark, lockup
+resources/store/            Store screenshots (en, es) and the Play feature graphic
 ```
 
 Metro picks the platform adapter (`*.web.ts(x)`), so screens never branch on the platform. The routing policy is a pure function with unit tests for every route.
