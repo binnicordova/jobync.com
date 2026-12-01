@@ -1,20 +1,22 @@
 # AGENTS.md
 
-How to work on Jobync: what the product is, the decisions already made, and the rules that keep them. Read this before changing anything. When a change would break one of these rules, ask first.
+How to work on Aroo: what the product is, the decisions already made, and the rules that keep them. Read this before changing anything. When a change would break one of these rules, ask first.
 
 ## The product
 
-Jobync applies for jobs for the person, from one resume, on Android, iOS and the web, from one Expo codebase. Its agent is **Hubert**, a Bloodhound pup. Hubert is not a mascot on top of the app: he is the agent and the home screen, the way Duo is Duolingo. People should remember the pup more than the app.
+**Aroo** is a Bloodhound pup who applies for jobs for the person, from one resume, on Android, iOS and the web, from one Expo codebase. He is not a mascot on top of the app: he is the agent and the home screen, the way Duo is Duolingo, and the app carries his name so people remember one name. People should remember the pup more than the app.
+
+**Why the name.** "Aroo" is his bay, the sound he makes only when an employer confirms an application, so the name holds the product's strictest promise. It replaced Jobync (hard to spell from hearing, lost among Job-plus-X names) and Hubert (hubert.ai is an AI that interviews candidates for employers). Identifiers keep the old name (`com.jobync`, the `jobync.com` scheme, the EAS slug, storage keys, `data-jobync-*` page markers) so installs, links and updates keep working. Keep pursuit and detective imagery out of copy: the breed was used to hunt people, and Aroo follows the person's own scent toward jobs.
 
 The autopilot finds postings, judges the fit with the posting's own words, writes the letter, fills the form and **sends it on its own**. It comes back to the person only for what nobody else can answer, and asks that once.
 
-## Hubert: the AI pet agent
+## Aroo: the AI pet agent
 
 Four rules. Each one has a test or a single place in the code that holds it.
 
 1. **Every pose comes from a real event.** You can name the autopilot event behind each pose. A pose, cue or story line with no event behind it doesn't ship.
-2. **The bay means sent.** Hubert bays, and a posting turns green **Sent**, only when the employer's page confirms the application. Nothing else is green or "Ready". A rehearsal's filled form is grey **Not sent · Rehearsal build** and stays out of his story.
-3. **The words are the product's.** No speech bubbles and no first person for Hubert. Copy is plain third-person product text: headlines of five words at most, buttons of one to three words (enforced in `src/components/Den/brief.test.ts`). Detail goes in the trail log or the screen-reader label, not on screen.
+2. **The bay means sent.** Aroo bays, and a posting turns green **Sent**, only when the employer's page confirms the application. Nothing else is green or "Ready". A rehearsal's filled form is grey **Not sent · Rehearsal build** and stays out of his story.
+3. **The words are the product's.** No speech bubbles and no first person for Aroo. Copy is plain third-person product text: headlines of five words at most, buttons of one to three words (enforced in `src/components/Den/brief.test.ts`). Detail goes in the trail log or the screen-reader label, not on screen.
 4. **No guilt.** No streaks, no nagging, no punishment for not applying. When the week's 15 applications are out, he sleeps.
 
 | Pose | Event |
@@ -32,7 +34,7 @@ He lives in three stages: the **den** (home: what waits on the person, one butto
 
 He feels alive without asking to be looked after: breathing, random blinks, fidgets only at rest, ears on lagging springs. Loops pause in the background, Reduce Motion gives still poses, and he steps aside while the keyboard is up.
 
-**New features give Hubert a role instead of adding chrome:** a pose earned by real state, a perch on a sheet, a line in the trail log.
+**New features give Aroo a role instead of adding chrome:** a pose earned by real state, a perch on a sheet, a line in the trail log.
 
 ## Design
 
@@ -66,7 +68,7 @@ Domain-driven, with ports and adapters around the AI and the platform:
 - `src/ai`: hybrid inference (device first, cloud fallback), independent of jobs.
 - `src/career`: job fit, evidence, resume import.
 - `src/autopilot`: `domain/` (pure rules: application lifecycle, budget, gates, form planning, standing answers, answer memory, submit policy, situations), `application/` (one run in `scoutRun.ts`, model answering, receipts), `infrastructure/` (job boards, discovery, page scripts injected into the WebView).
-- `src/companion`: Hubert. `domain/` is pure (poses, cues, story); `application/fromAutopilot.ts` is the **only** file that reads the autopilot.
+- `src/companion`: Aroo. `domain/` is pure (poses, cues, story); `application/fromAutopilot.ts` is the **only** file that reads the autopilot.
 - `src/app`: route files only. Screens are components; state is jotai `atomWithStorage` with `getOnInit`.
 
 **No duplication.** One reading of where an application stands (`situationOf` in `src/autopilot/domain/situation.ts`), one display map (`src/components/situationDisplay.ts`), one sheet frame, one source for code-reading access (`useCodeAccess`). Platform differences live in `*.web.ts(x)` adapters, never in screens.
@@ -90,5 +92,5 @@ bun run format:check    # Biome
 - Applications are real. Run a test build with `EXPO_PUBLIC_AUTOPILOT_MODE=rehearse` (inlined at bundle time) on its own Metro port, and confirm that Metro served the bundle before any run. A live send needs the person's explicit OK.
 - Never stop or reuse another session's Metro; another port may be serving a build that really sends.
 - The Android dev app is a plain React Native debug build: its Metro port is baked in at build time. After a native change, rebuild with `./gradlew app:assembleDebug -PreactNativeDevServerPort=<port>` (the `RCT_METRO_PORT` variable doesn't set it).
-- Security codes reach the app only through notifications: Jobync needs notification access, and the mail app must notify for new mail (Gmail's "Important first" inbox notifies only for important mail unless set to all).
+- Security codes reach the app only through notifications: Aroo needs notification access, and the mail app must notify for new mail (Gmail's "Important first" inbox notifies only for important mail unless set to all).
 - Never solve CAPTCHAs, and never type passwords or one-time codes on the person's behalf.

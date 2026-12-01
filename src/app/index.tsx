@@ -1,3 +1,4 @@
+import * as SplashScreen from "expo-splash-screen";
 import {useAtomValue} from "jotai";
 import {useEffect, useRef, useState} from "react";
 import {Alert, BackHandler, StyleSheet, View} from "react-native";
@@ -14,6 +15,7 @@ import type {
 import {buildExtractionScript} from "@/browser/jobExtractionScript";
 import {isJobPostingUrl, toNavigableUrl} from "@/browser/jobPage";
 import {SEARCH_ENGINE} from "@/browser/searchEngine";
+import {retell} from "@/companion/domain/story";
 import {AccessSheet} from "@/components/AccessSheet/AccessSheet";
 import {shouldAskForCodes} from "@/components/AccessSheet/whenToAsk";
 import {AnalyzeJobButton} from "@/components/AnalyzeJobButton/AnalyzeJobButton";
@@ -24,11 +26,13 @@ import {
     besidePup,
     denSlot,
     type Frame,
+    openingPlacement,
     PUP_BASE,
     placementOf,
     stageOf,
 } from "@/components/Den/stage";
 import {JobBottomSheet} from "@/components/JobBottomSheet/JobBottomSheet";
+import {Opening} from "@/components/Opening/Opening";
 import {PageBar} from "@/components/PageBar/PageBar";
 import {Pup} from "@/components/Pup/Pup";
 import {PupStage} from "@/components/Pup/PupStage";
@@ -40,6 +44,7 @@ import {AUTO_RUN_INTERVAL_MS, useAutopilot} from "@/hooks/useAutopilot";
 import {useAutoTriage} from "@/hooks/useAutoTriage";
 import {useCodeAccess} from "@/hooks/useCodeAccess";
 import {useDen} from "@/hooks/useDen";
+import {useOpening} from "@/hooks/useOpening";
 import {usePup} from "@/hooks/usePup";
 import {usePupStory} from "@/hooks/usePupStory";
 import {useResumeProfileGate} from "@/hooks/useResumeProfileGate";
@@ -127,7 +132,7 @@ const HomeScreen = () => {
     const [mounted, setMounted] = useState(false);
     useEffect(() => setMounted(true), []);
 
-    // Where Hubert and the person are: his den, his trail, or a page.
+    // Where Aroo and the person are: his den, his trail, or a page.
     const [browsing, setBrowsing] = useState(false);
     const [logOpen, setLogOpen] = useState(false);
     const [size, setSize] = useState<{width: number; height: number} | null>(
@@ -143,11 +148,20 @@ const HomeScreen = () => {
         ? {...size, top: insets.top, bottom: insets.bottom}
         : null;
 
-    // First launch: the resume is the only thing Jobync ever asks for.
-    // biome-ignore lint/correctness/useExhaustiveDependencies: once, on launch
+    // The launch screen drew him at rest; the opening starts from that same
+    // frame, so the launch screen goes only once he can be drawn there.
+    const ready = mounted && frame !== null;
+    const opening = useOpening({ready, still: pup.still});
     useEffect(() => {
-        if (!hasProfile) requireProfile(() => undefined);
-    }, []);
+        if (ready) void SplashScreen.hideAsync().catch(() => undefined);
+    }, [ready]);
+
+    // First launch: the resume is the only thing Aroo ever asks for, once
+    // he has reached his den.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the opening ends
+    useEffect(() => {
+        if (opening.done && !hasProfile) requireProfile(() => undefined);
+    }, [opening.done]);
 
     // With a resume, the autopilot runs on its own: right after the import,
     // then again when the last run is half a day old.
@@ -155,6 +169,8 @@ const HomeScreen = () => {
     // He asks for what he needs to finish on his own first, then runs.
     const accessPending = access.supported && !access.on && !access.asked;
     useEffect(() => {
+        // After the opening: what he replays comes before a new trail.
+        if (!opening.done) return;
         if (!hasProfile || autopilot.busy || accessPending) return;
         if (autopilot.run.phase !== "idle") return;
         if (Date.now() - lastRun < AUTO_RUN_INTERVAL_MS) return;
@@ -166,6 +182,7 @@ const HomeScreen = () => {
         autopilot.run.phase,
         startAutopilot,
         accessPending,
+        opening.done,
     ]);
 
     const currentUrl = navState?.url ?? HOME_URL;
@@ -386,7 +403,7 @@ const HomeScreen = () => {
                 resumeSheetProps.visible ||
                 logOpen,
         });
-    // A sheet with its own Hubert on top, or the keyboard: he steps away
+    // A sheet with its own Aroo on top, or the keyboard: he steps away
     // while you type, and comes back when it goes.
     const away =
         typing ||
@@ -469,28 +486,53 @@ const HomeScreen = () => {
                 />
             )}
 
-            {/* ── Hubert: one of him, walking between his places ─────── */}
+            {/* ── The opening: the launch screen's white, his news on it ─ */}
+            {mounted && frame && (
+                <Opening
+                    active={opening.active}
+                    beat={opening.beat}
+                    beatStartedAt={opening.beatStartedAt}
+                    centerY={frame.height / 2}
+                    pupHeight={PUP_BASE * openingPlacement(frame).scale}
+                    label={
+                        opening.beat?.tally && story.trail
+                            ? retell(story.trail).join(" ")
+                            : den.brief.headline
+                    }
+                    onSkip={opening.skip}
+                />
+            )}
+
+            {/* ── Aroo: one of him, walking between his places ─────── */}
             {mounted && frame && (
                 <PupStage
-                    placement={placementOf(stage, frame, {
-                        sheetTop,
-                        travel: pup.travel,
-                    })}
-                    away={away}
+                    placement={
+                        opening.active
+                            ? openingPlacement(frame)
+                            : placementOf(stage, frame, {
+                                  sheetTop,
+                                  travel: pup.travel,
+                              })
+                    }
+                    away={away && !opening.active}
                 >
                     <Pup
-                        pose={pup.pose}
+                        pose={
+                            opening.active
+                                ? (opening.beat?.pose ?? "rest")
+                                : pup.pose
+                        }
                         label={
                             stage === "page"
                                 ? `${pup.label} Tap to go back to him.`
                                 : pup.label
                         }
                         size={PUP_BASE}
-                        panting={pup.panting}
+                        panting={pup.panting && !opening.active}
                         night={pup.night}
                         seed={pup.seed}
                         still={pup.still}
-                        onPress={onPupPress}
+                        onPress={opening.active ? opening.skip : onPupPress}
                         onLongPress={pup.toggleSound}
                         longPressLabel={
                             pup.soundOn

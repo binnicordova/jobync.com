@@ -335,7 +335,7 @@ describe("where the person can apply", () => {
 });
 
 describe("referrals", () => {
-    it("says no referral: Jobync applies directly", () => {
+    it("says no referral: Aroo applies directly", () => {
         const referred = field({
             label: "To your knowledge, were you referred to this position by a senior leader?",
             options: ["Yes", "No"],

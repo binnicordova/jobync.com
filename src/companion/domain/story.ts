@@ -1,5 +1,5 @@
 /**
- * Hubert's story is told only from what happened. A bloodhound's handler logs
+ * Aroo's story is told only from what happened. A bloodhound's handler logs
  * every search: the scent it started from, what the dog found, where it lost
  * the trail. Here each run is one such entry, and the firsts (his first point,
  * his first bay) are the chapters of his time with the person.

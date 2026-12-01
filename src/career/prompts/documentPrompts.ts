@@ -5,7 +5,7 @@ import {collapseWhitespace} from "../domain/text";
 
 const MAX_RESUME_SUPPLEMENT_CHARS = 7_000;
 
-const INSTRUCTIONS = `You are Jobync's resume tailoring engine. Act as the senior recruiter hiring for this role and rewrite the candidate's resume and cover letter so a recruiter and an ATS see their real fit. Return JSON only, matching the schema.
+const INSTRUCTIONS = `You are Aroo's resume tailoring engine. Act as the senior recruiter hiring for this role and rewrite the candidate's resume and cover letter so a recruiter and an ATS see their real fit. Return JSON only, matching the schema.
 
 Sources: the candidate profile is the primary source of truth. The resume excerpt is supplemental context only. The job analysis defines what the role needs.
 

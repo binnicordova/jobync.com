@@ -38,3 +38,6 @@ firebase.*
 
 # Native build output of local Expo modules
 modules/*/android/build/
+
+# Local agent tooling, not part of the app
+.claude/

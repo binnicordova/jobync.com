@@ -1,29 +1,31 @@
-![JobYnc — AI Career Copilot](./resources/jobync-thumb.png)
+<p align="center"><img src="./assets/brand/aroo-lockup.svg" width="360" alt="Aroo" /></p>
 
-# Jobync
+# Aroo
 
-Jobync applies for jobs for you, from one resume. Its agent is **Hubert**, a Bloodhound pup: he reads each posting, judges the fit with the posting's own words, writes the letter, fills the form, sends it, and comes back to you only for what nobody else can answer.
+**Aroo** is a Bloodhound pup who applies for jobs for you, from one resume: he reads each posting, judges the fit with the posting's own words, writes the letter, fills the form, sends it, and comes back to you only for what nobody else can answer.
 
-Browsing yourself, Jobync reads the job posting you're looking at, compares it with your resume, and tells you whether it's worth your application: **worth applying**, **a stretch**, or **skip this one**, with the one thing to do next. Every gap it names comes with the posting's own words, so you can check it against the page instead of trusting the AI.
+Browsing yourself, Aroo reads the job posting you're looking at, compares it with your resume, and tells you whether it's worth your application: **worth applying**, **a stretch**, or **skip this one**, with the one thing to do next. Every gap it names comes with the posting's own words, so you can check it against the page instead of trusting the AI.
 
 It runs on Android, iOS and the web from one Expo codebase, and it uses [Firebase AI Logic](https://firebase.google.com/docs/ai-logic) hybrid inference: the phone's or the browser's own model when there is one, Gemini in the cloud when there isn't.
 
 <p align="center">
-  <img src="./resources/store_0.png" width="32%" />
-  <img src="./resources/store_1.png" width="32%" />
-  <img src="./resources/store_2.png" width="32%" />
+  <img src="./resources/store/ios/en/01-hero.png" width="19%" alt="A pup that applies for you" />
+  <img src="./resources/store/ios/en/02-device-top.png" width="19%" alt="Every fit, marked in yellow" />
+  <img src="./resources/store/ios/en/03-device-bottom.png" width="19%" alt="Your answers, kept on your phone" />
+  <img src="./resources/store/ios/en/04-two-devices.png" width="19%" alt="See every step he took" />
+  <img src="./resources/store/ios/en/05-no-device.png" width="19%" alt="He bays only when it is sent" />
 </p>
 
-## Meet Hubert
+## Meet Aroo
 
 <p align="center">
-  <img src="./docs/images/hubert-den.png" width="24%" alt="Hubert's den: one question waits, the Answer button, and the last trail in three numbers: 4 sent, 4 found, 7 read" />
-  <img src="./docs/images/hubert-asks-once.png" width="24%" alt="Hubert begs on the edge of the sheet: one answer needed, asked by Coinbase, with the keyboard up" />
+  <img src="./docs/images/hubert-den.png" width="24%" alt="Aroo's den: one question waits, the Answer button, and the last trail in three numbers: 4 sent, 4 found, 7 read" />
+  <img src="./docs/images/hubert-asks-once.png" width="24%" alt="Aroo begs on the edge of the sheet: one answer needed, asked by Coinbase, with the keyboard up" />
   <img src="./docs/images/hubert-your-answers.png" width="24%" alt="Your answers: the salary question scrolled into view above the keyboard" />
   <img src="./docs/images/hubert-trail-log.png" width="24%" alt="The trail log: his firsts with the person, then every posting with a coloured status" />
 </p>
 
-An autopilot that applies in your name has to be readable at a glance. So the agent has a body, and that body is the home screen: you see what Jobync is doing by looking at Hubert, the way Duolingo's lessons live around Duo.
+An autopilot that applies in your name has to be readable at a glance. So the agent has a body, and that body is the home screen: you see what the app is doing by looking at Aroo, the way Duolingo's lessons live around Duo.
 
 Four rules keep him honest:
 
@@ -32,7 +34,7 @@ Four rules keep him honest:
 - **The words are the product's.** He has a body and a voice, never speech bubbles. Headlines are five words at most and buttons one to three; tests enforce both.
 - **No guilt.** No streaks and no nagging. When the week's 15 applications are out, he sleeps.
 
-| Hubert | When |
+| Aroo | When |
 |---|---|
 | Sniffs | Reading your resume, searching, reading a posting |
 | Points | A good fit; the evidence is marked yellow on the live page |
@@ -49,7 +51,7 @@ He feels alive without asking to be looked after: he breathes, blinks at random,
 
 The screens around him follow Apple's Human Interface Guidelines: the system font on one type scale, labels at three strengths of one ink, press feedback on touch-down, and critically damped springs. Every sheet shares one frame that rises with the keyboard frame by frame ([react-native-keyboard-controller](https://github.com/kirillzyusko/react-native-keyboard-controller)) and keeps clear of the status bar, the home indicator and Android's navigation bar. The code is in [`src/companion`](src/companion): `domain/` holds poses, cues and the story, pure and tested, and `application/fromAutopilot.ts` is the only file that reads the autopilot.
 
-## Jobync on a real phone and in Chrome
+## Aroo on a real phone and in Chrome
 
 <p align="center">
   <img src="./docs/images/android-resume-picker.png" width="24%" alt="Choosing the resume PDF with the system picker" />
@@ -65,7 +67,7 @@ The screens around him follow Apple's Human Interface Guidelines: the system fon
 
 A job search means opening dozens of postings a day. Sending each one to a cloud model costs money and sends your resume out every time, so most tools make you press a button per job.
 
-On-device inference is free and private, so Jobync can afford to check **every posting you open**. When Gemini Nano (Android, Chrome) or Apple Foundation Models (iOS) is available, the verdict appears on the Analyze button before you tap anything. The cloud is used only when you ask: for a posting too long for the local model, on a device without one, or to tailor your resume and cover letter.
+On-device inference is free and private, so Aroo can afford to check **every posting you open**. When Gemini Nano (Android, Chrome) or Apple Foundation Models (iOS) is available, the verdict appears on the Analyze button before you tap anything. The cloud is used only when you ask: for a posting too long for the local model, on a device without one, or to tailor your resume and cover letter.
 
 | Task | Where it runs | Why |
 |---|---|---|
@@ -89,14 +91,14 @@ App Check protects every Firebase AI Logic call (reCAPTCHA Enterprise or a regis
 
 ## Autopilot: from one resume to sent applications
 
-Tested on a Samsung Galaxy A26: one tap to pick the resume, then search, judging, letters, forms and sending with no further taps. Live runs sent and confirmed applications to Block, Databricks, Brex, LastPass, Legion and Coinbase; Coinbase's security code came in through a Gmail notification and was typed into the form by Jobync.
+Tested on a Samsung Galaxy A26: one tap to pick the resume, then search, judging, letters, forms and sending with no further taps. Live runs sent and confirmed applications to Block, Databricks, Brex, LastPass, Legion and Coinbase; Coinbase's security code came in through a Gmail notification and was typed into the form by Aroo.
 
 ### The user flow
 
 ```mermaid
 sequenceDiagram
     actor U as You
-    participant App as Jobync app
+    participant App as Aroo app
     participant Dev as On-device model
     participant Cloud as Gemini (Firebase AI Logic)
     participant Boards as Greenhouse / Lever / Ashby
@@ -138,7 +140,7 @@ sequenceDiagram
 ```
 
 
-Load your resume PDF once. After that Jobync searches, judges, writes and applies on its own, in the same in-app browser you use, so you watch every page it reads. The engine follows [ai-job-search](https://github.com/ai-job-search-dev/ai-job-search)'s `/scrape → /rank → /apply` pipeline, rebuilt for a phone with the judgement on the device:
+Load your resume PDF once. After that Aroo searches, judges, writes and applies on its own, in the same in-app browser you use, so you watch every page it reads. The engine follows [ai-job-search](https://github.com/ai-job-search-dev/ai-job-search)'s `/scrape → /rank → /apply` pipeline, rebuilt for a phone with the judgement on the device:
 
 | Step | What happens | Where it runs |
 |---|---|---|
@@ -155,9 +157,9 @@ Load your resume PDF once. After that Jobync searches, judges, writes and applie
 
 ### Answered once, remembered on the device
 
-No questions up front. Right after the resume, Jobync starts exploring and fills forms from what the resume and each posting already say: where you can work (the country you live in, plus any status the resume states; sponsorship needed anywhere else, so it never claims a status you may not have), 18 or older, no government ties or clearance unless the resume says so, a start date of two weeks while your latest role is current, salary from the posting's own range or a market estimate for the role, privacy notices and background checks accepted, voluntary demographic questions declined, and "Not applicable" for scores you don't list. Postings you can't apply to truthfully (a citizenship requirement, a language you don't list) and fits below 60% are marked "not sent" with the reason, so nothing waits on you. You can change any of this under **Your answers**, never before a run.
+No questions up front. Right after the resume, Aroo starts exploring and fills forms from what the resume and each posting already say: where you can work (the country you live in, plus any status the resume states; sponsorship needed anywhere else, so it never claims a status you may not have), 18 or older, no government ties or clearance unless the resume says so, a start date of two weeks while your latest role is current, salary from the posting's own range or a market estimate for the role, privacy notices and background checks accepted, voluntary demographic questions declined, and "Not applicable" for scores you don't list. Postings you can't apply to truthfully (a citizenship requirement, a language you don't list) and fits below 60% are marked "not sent" with the reason, so nothing waits on you. You can change any of this under **Your answers**, never before a run.
 
-Forms ask things a resume doesn't say outright: sponsorship, salary, years in a field, English level, consent to a privacy notice, "why us?". Jobync settles them in this order and asks you only what's left:
+Forms ask things a resume doesn't say outright: sponsorship, salary, years in a field, English level, consent to a privacy notice, "why us?". Aroo settles them in this order and asks you only what's left:
 
 1. **Your resume, by rule:** contact details, links, current company and title, your city on a country list, and "have you worked at X before?" (yes only if X is on your resume).
 2. **Your saved answers, by rule:** filed by topic, so "Will you now or in the future require sponsorship?" and "Do you need visa sponsorship?" share one answer, mapped to each form's own options ("No" → "No, I will not require sponsorship").
@@ -166,9 +168,9 @@ Forms ask things a resume doesn't say outright: sponsorship, salary, years in a 
 5. **Short written answers** ("In a sentence or two, how do you use AI in your work?") in your voice, only when your resume, profile or letter gives real material. Questions about your private life are asked, never invented.
 6. **You, once.** Everything still open, from every application in the run, is gathered into one sheet. Answer it once; it's saved on the phone, and every application that waited for it is sent right away, with no further taps. That includes one standing choice: whether to also send good fits with some gaps (60% match or more by default).
 
-Forms change as you fill them, so Jobync reads the form again after filling and answers questions that an earlier answer revealed ("If yes, which visa?"). If the form refuses a field after Send, it answers that field again and sends once more. It presses the form's own send button, never an "Apply" button above the form that only scrolls to it. Rows of a work or education history ("Title", "Company name", "Start date year") are read from your resume for each form, never from saved answers, because the same words mean a job in one section and a degree in the next.
+Forms change as you fill them, so Aroo reads the form again after filling and answers questions that an earlier answer revealed ("If yes, which visa?"). If the form refuses a field after Send, it answers that field again and sends once more. It presses the form's own send button, never an "Apply" button above the form that only scrolls to it. Rows of a work or education history ("Title", "Company name", "Start date year") are read from your resume for each form, never from saved answers, because the same words mean a job in one section and a degree in the next.
 
-**Security codes.** Some systems (Greenhouse among them) email a code after Submit and wait for it on the form. On Android, Hubert asks once, before the first search, for notification access; once it's on, Jobync reads that code from the Gmail, SMS or WhatsApp notification, types it into the form that asked, and finishes sending. It only takes a code from a message that names the employer, the application system or "your application", so a bank or login code arriving at the same moment is never used, and codes are kept in memory for 20 minutes, never saved. A field to paste the code is always there too, for an email that never notifies; on iOS and the web, where apps can't read other apps' notifications, that field is the way ([`modules/verification-codes`](modules/verification-codes), [`verificationCode.ts`](src/autopilot/domain/verificationCode.ts)). The email has to notify: with Gmail's **Important first** inbox, set **Settings → your account → Inbox section notifications** to **All new mail**, or a code Gmail doesn't mark important never shows up.
+**Security codes.** Some systems (Greenhouse among them) email a code after Submit and wait for it on the form. On Android, Aroo asks once, before the first search, for notification access; once it's on, Aroo reads that code from the Gmail, SMS or WhatsApp notification, types it into the form that asked, and finishes sending. It only takes a code from a message that names the employer, the application system or "your application", so a bank or login code arriving at the same moment is never used, and codes are kept in memory for 20 minutes, never saved. A field to paste the code is always there too, for an email that never notifies; on iOS and the web, where apps can't read other apps' notifications, that field is the way ([`modules/verification-codes`](modules/verification-codes), [`verificationCode.ts`](src/autopilot/domain/verificationCode.ts)). The email has to notify: with Gmail's **Important first** inbox, set **Settings → your account → Inbox section notifications** to **All new mail**, or a code Gmail doesn't mark important never shows up.
 
 Two guards make unattended sending safe: the app checks that the page on screen is the posting it means to apply to (by the posting's id or title) before it touches a form, so a slow page or a redirect never gets the wrong application; and custom dropdowns (React-select on Greenhouse and others) are read and picked through the component itself, not by guessing at clicks.
 
@@ -205,7 +207,7 @@ src/autopilot/              Search, judge, write and apply
                             standing answers, answer memory, submit policy (pure)
   application/              One run (scoutRun), answering with the models, receipts
   infrastructure/           Job-board clients, discovery, page scripts
-src/companion/              Hubert: poses, cues and the story (pure), read from
+src/companion/              Aroo: poses, cues and the story (pure), read from
                             the autopilot in one anti-corruption file
 modules/firebase-hybrid/    Local Expo module: Firebase AI Logic hybrid on Android
 ```

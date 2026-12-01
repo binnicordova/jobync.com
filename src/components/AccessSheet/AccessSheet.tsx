@@ -14,7 +14,7 @@ type Props = {
 };
 
 /**
- * Hubert asks, once and before Android's own screen, for the one access he
+ * Aroo asks, once and before Android's own screen, for the one access he
  * needs to finish applications by himself: reading the security code an
  * employer emails after Send. Why first, then the system's switch.
  */
@@ -50,7 +50,7 @@ export const AccessSheet = ({visible, onAllow, onLater}: Props) => {
                 {`Some employers email a code after you apply. ${PUP_NAME} reads it from the notification and finishes on his own. Only codes, only on this phone.`}
             </Text>
             <Text style={[styles.step, {color: LABEL.secondary}]}>
-                Next, turn on Jobync in the list.
+                Next, turn on Aroo in the list.
             </Text>
         </Sheet>
     );

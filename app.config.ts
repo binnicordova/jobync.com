@@ -1,4 +1,5 @@
 import type {ExpoConfig} from "@expo/config-types";
+import SPLASH from "./src/constants/splash.json";
 
 const EAS_OWNER = process.env.EAS_OWNER; // by https://www.binnicordova.com
 const EAS_SLUG = "jobync";
@@ -9,17 +10,17 @@ const VERSION = "0.0.7";
 const APP_VARIANTS = {
     development: {
         identifier: "com.jobync.dev",
-        name: "JoBync (Dev)",
+        name: "Aroo (Dev)",
         scheme: "dev.jobync.com",
     },
     preview: {
         identifier: "com.jobync.preview",
-        name: "JoBync (Preview)",
+        name: "Aroo (Preview)",
         scheme: "preview.jobync.com",
     },
     production: {
         identifier: "com.jobync",
-        name: "JoBync",
+        name: "Aroo",
         scheme: "jobync.com",
     },
 };
@@ -51,6 +52,13 @@ export default ({config}: {config: ExpoConfig}): ExpoConfig => ({
     },
     assetBundlePatterns: ["**/*"],
     ios: {
+        // Light on the evidence yellow; dark on the system's own dark ground;
+        // tinted as one-colour silhouette (node scripts/pup-art.mjs brand).
+        icon: {
+            light: "./assets/icon.png",
+            dark: "./assets/icon-dark.png",
+            tinted: "./assets/icon-tinted.png",
+        },
         supportsTablet: true,
         bundleIdentifier: getUniqueIdentifier(),
         infoPlist: {
@@ -60,7 +68,10 @@ export default ({config}: {config: ExpoConfig}): ExpoConfig => ({
     android: {
         adaptiveIcon: {
             foregroundImage: "./assets/adaptive-icon.png",
-            backgroundColor: "#FFFFFF",
+            // Themed icons (Android 13+): the ear stands apart by a gap.
+            monochromeImage: "./assets/adaptive-monochrome.png",
+            // The evidence yellow (src/theme/colors.ts).
+            backgroundColor: "#FFC400",
         },
         package: getUniqueIdentifier(),
     },
@@ -95,7 +106,8 @@ export default ({config}: {config: ExpoConfig}): ExpoConfig => ({
             "expo-notifications",
             {
                 icon: "./assets/images/notification_icon.png",
-                color: "#ffffff",
+                // His ear's liver brown, the app's tint.
+                color: "#7a3a1f",
                 defaultChannel: "default",
                 sounds: ["./assets/sounds/notification_sound.wav"],
                 enableBackgroundRemoteNotifications: true,
@@ -104,9 +116,12 @@ export default ({config}: {config: ExpoConfig}): ExpoConfig => ({
         [
             "expo-splash-screen",
             {
+                // Aroo at rest, drawn from the app's own rig: the opening
+                // starts from this exact frame (src/constants/splash.ts).
                 image: "./assets/splash.png",
+                imageWidth: SPLASH.imageWidth,
                 resizeMode: "contain",
-                backgroundColor: "#ffffff",
+                backgroundColor: SPLASH.background,
             },
         ],
         "expo-updates",

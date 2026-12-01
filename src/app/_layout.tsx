@@ -10,6 +10,10 @@ import {styles} from "@/styles";
 import {theme} from "@/theme/colors";
 
 SplashScreen.preventAutoHideAsync();
+// The first JS frame matches the launch image, so a short fade is enough.
+SplashScreen.setOptions({fade: true, duration: 150});
+
+const SPLASH_FALLBACK_MS = 3000;
 
 const FONT_SETTINGS = {
     MaterialCommunityIcons: require("../../assets/fonts/MaterialCommunityIcons.ttf"),
@@ -22,10 +26,20 @@ const RootLayout = () => {
     const {background} = theme();
     const [fontsLoaded, fontError] = useFonts(FONT_SETTINGS);
 
+    // The home screen lets the launch screen go once Aroo can be drawn
+    // where it showed him. This only covers a font error, or a screen that
+    // never gets that far.
     useEffect(() => {
-        if (fontsLoaded || fontError) {
-            SplashScreen.hideAsync();
+        if (fontError) {
+            void SplashScreen.hideAsync();
+            return;
         }
+        if (!fontsLoaded) return;
+        const fallback = setTimeout(
+            () => void SplashScreen.hideAsync().catch(() => undefined),
+            SPLASH_FALLBACK_MS
+        );
+        return () => clearTimeout(fallback);
     }, [fontsLoaded, fontError]);
 
     if (!fontsLoaded) {
@@ -38,7 +52,7 @@ const RootLayout = () => {
             {/* Edge to edge already: the bars are see-through. */}
             <KeyboardProvider>
                 <View style={[styles.baseLayer, {backgroundColor: background}]}>
-                    {/* Jobync draws light screens only, so dark icons, even
+                    {/* Aroo draws light screens only, so dark icons, even
                         when the phone is in dark mode. */}
                     <StatusBar style="dark" />
                     <Slot />

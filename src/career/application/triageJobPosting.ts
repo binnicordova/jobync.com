@@ -12,7 +12,7 @@ export type TriageTrigger =
 /**
  * Use case: should I apply to this posting?
  *
- * Runs on the device whenever it can. That is free and private, so Jobync can
+ * Runs on the device whenever it can. That is free and private, so Aroo can
  * check every posting you open, not only the ones you pay to analyze. Long
  * postings, or phones without a local model, use Gemini in the cloud, but
  * only when the user asked.

@@ -1,7 +1,8 @@
 import {PUP_BOX} from "@/components/Pup/pupTimelines";
+import {SPLASH} from "@/constants/splash";
 
 /**
- * The home screen has three places, and Hubert is in each of them:
+ * The home screen has three places, and Aroo is in each of them:
  *
  * - den: nothing running. He is the screen; under him, the one thing that
  *   needs the person and what he brought back.
@@ -10,7 +11,7 @@ import {PUP_BOX} from "@/components/Pup/pupTimelines";
  * - page: the person opened a page. It fills the screen and he waits in the
  *   corner; a tap brings them home.
  *
- * One Hubert moves between them, so he never pops in and out of view.
+ * One Aroo moves between them, so he never pops in and out of view.
  */
 export type Stage = "den" | "trail" | "page";
 
@@ -99,6 +100,20 @@ export const placementOf = (
                 scale: PAGE_HEIGHT / PUP_BASE,
             };
     }
+};
+
+/**
+ * Where the launch screen left him: centred, as wide as the launch image
+ * draws him. The opening starts here so the hand-off shows no jump.
+ */
+export const openingPlacement = (frame: Frame): Placement => {
+    const width = SPLASH.pupWidth;
+    const height = width / RATIO;
+    return {
+        x: (frame.width - width) / 2,
+        y: (frame.height - height) / 2,
+        scale: height / PUP_BASE,
+    };
 };
 
 /** Where the page's own button sits: left of him in the corner. */

@@ -52,7 +52,7 @@ const RULES = `Rules:
 - If a value is missing, use "" for strings and [] for lists.
 - Use only the resume text; no outside knowledge.`;
 
-const CLOUD_INSTRUCTIONS = `You are Jobync's resume parser. Return JSON only, matching the schema.
+const CLOUD_INSTRUCTIONS = `You are Aroo's resume parser. Return JSON only, matching the schema.
 
 Priority: 1) truthfulness to the resume, 2) valid JSON, 3) recruiter-quality writing.
 

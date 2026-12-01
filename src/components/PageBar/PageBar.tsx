@@ -78,7 +78,7 @@ export const PageBar = ({
                 <>
                     <TouchableOpacity
                         accessibilityRole="button"
-                        accessibilityLabel="Back to Hubert"
+                        accessibilityLabel="Back to Aroo"
                         onPress={onHome}
                         style={styles.button}
                     >

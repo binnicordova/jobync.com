@@ -1,5 +1,5 @@
 /**
- * When Hubert asks, once, for the access that lets him finish on his own:
+ * When Aroo asks, once, for the access that lets him finish on his own:
  * after the resume, while nothing else is on screen and no run is going,
  * and only where the phone can grant it (Android, in a build that sends).
  */

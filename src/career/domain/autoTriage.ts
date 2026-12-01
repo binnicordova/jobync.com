@@ -1,5 +1,5 @@
 /**
- * When Jobync may check a posting without being asked.
+ * When Aroo may check a posting without being asked.
  *
  * On-device inference is free and the posting never leaves the phone, so the
  * app can afford to triage every job page the user opens. Cloud calls cost

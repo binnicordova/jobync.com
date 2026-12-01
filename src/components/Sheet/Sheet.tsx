@@ -19,7 +19,7 @@ import {SPACING} from "@/theme/spacing";
 type Props = {
     visible: boolean;
     onClose: () => void;
-    /** Room above the sheet for what stands on its edge: Hubert's perch. */
+    /** Room above the sheet for what stands on its edge: Aroo's perch. */
     headroom?: number;
     children: ReactNode;
     /** The buttons under the content, right-aligned the iOS way. */

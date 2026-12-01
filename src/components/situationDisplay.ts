@@ -1,5 +1,6 @@
 import type {HandoffReason} from "@/autopilot/domain/application";
 import type {Situation} from "@/autopilot/domain/situation";
+import {TINT} from "@/theme/colors";
 
 /** How each situation looks in the autopilot queue (chip label and colour). */
 export const SITUATION_DISPLAY: Record<
@@ -7,7 +8,8 @@ export const SITUATION_DISPLAY: Record<
     {readonly label: string; readonly color: string}
 > = {
     queued: {label: "Queued", color: "#64748b"},
-    reading: {label: "Reading", color: "#2563eb"},
+    // His work in progress takes his tint, the colour of what you press.
+    reading: {label: "Reading", color: TINT},
     drafting: {label: "Writing", color: "#7c3aed"},
     submitting: {label: "Sending", color: "#0891b2"},
     // Green means one thing: the employer confirmed it, and he bayed.
@@ -15,7 +17,7 @@ export const SITUATION_DISPLAY: Record<
     rehearsed: {label: "Not sent", color: "#94a3b8"},
     "ready-elsewhere": {label: "Needs you", color: "#b45309"},
     "send-again": {label: "Tap to send again", color: "#b45309"},
-    "finish-there": {label: "Tap to finish", color: "#2563eb"},
+    "finish-there": {label: "Tap to finish", color: TINT},
     // It may have gone through: never offered as "send again" (duplicates).
     "check-email": {label: "Check email", color: "#0891b2"},
     "needs-answers": {label: "Needs you", color: "#b45309"},

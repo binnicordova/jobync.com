@@ -10,7 +10,7 @@ const MESSAGES: Record<Exclude<ResumeImportFailure, "cancelled">, string> = {
         "This PDF is password-protected. Save a copy without a password and try again.",
     "unsupported-file": "Choose your resume as a PDF file, up to 10 MB.",
     "reader-unavailable":
-        "This version of the app can't read PDFs. Open Jobync from its own build, not Expo Go.",
+        "This version of the app can't read PDFs. Open Aroo from its own build, not Expo Go.",
     unreadable: "This PDF couldn't be read. Try exporting it again.",
 };
 

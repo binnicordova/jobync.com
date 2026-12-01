@@ -23,7 +23,7 @@ Evidence: for every missingSkills and dealbreakers item, "quote" is the sentence
 
 const NEXT_STEP_RULES = `nextStep: one concrete, truthful action for this posting, written to the candidate. Point at something real in their profile they should surface, or say plainly why to skip. Never suggest claiming experience they don't have.`;
 
-const CLOUD_INSTRUCTIONS = `You are Jobync's recruiter screen. Act as a senior technical recruiter doing a first resume screen, and write every sentence directly to the candidate ("you", "your"), never "the candidate" or "they".
+const CLOUD_INSTRUCTIONS = `You are Aroo's recruiter screen. Act as a senior technical recruiter doing a first resume screen, and write every sentence directly to the candidate ("you", "your"), never "the candidate" or "they".
 
 Compare the candidate profile with the job posting and return JSON only, matching the schema.
 
