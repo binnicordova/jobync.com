@@ -1,6 +1,8 @@
+import {useMemo} from "react";
 import {FlatList, StyleSheet, Text, TouchableOpacity, View} from "react-native";
 import type {Application} from "@/autopilot/domain/application";
 import {byAttention} from "@/autopilot/domain/situation";
+import {skillsToGrow} from "@/autopilot/domain/skillsToGrow";
 import {dayOf, type FirstKind} from "@/companion/domain/story";
 import {PUP_NAME} from "@/companion/domain/tuning";
 import {ApplicationRow} from "@/components/ApplicationRow/ApplicationRow";
@@ -24,7 +26,8 @@ type Props = {
 };
 
 /**
- * His log: the firsts of his time with the person, then every posting he
+ * His log: the firsts of his time with the person, the skills recent
+ * postings keep asking for (in their own words), then every posting he
  * handled, what waits on them first.
  */
 export const TrailLogSheet = ({
@@ -36,6 +39,7 @@ export const TrailLogSheet = ({
 }: Props) => {
     const {text, accent} = theme();
     const since = chapters.find((chapter) => chapter.kind === "scent");
+    const skills = useMemo(() => skillsToGrow(applications), [applications]);
 
     return (
         <Sheet visible={visible} onClose={onClose}>
@@ -62,7 +66,7 @@ export const TrailLogSheet = ({
                 data={byAttention(applications)}
                 keyExtractor={(item) => item.id}
                 ListHeaderComponent={
-                    chapters.length > 0 ? (
+                    chapters.length > 0 || skills.length > 0 ? (
                         <View style={styles.chapters}>
                             {chapters.map((chapter) => (
                                 <View key={chapter.kind} style={styles.chapter}>
@@ -85,6 +89,45 @@ export const TrailLogSheet = ({
                                         ]}
                                     >
                                         {chapter.line}
+                                    </Text>
+                                </View>
+                            ))}
+                            {skills.length > 0 && (
+                                <Text
+                                    style={[
+                                        styles.section,
+                                        {color: LABEL.secondary},
+                                    ]}
+                                >
+                                    Skills to grow
+                                </Text>
+                            )}
+                            {skills.map((item) => (
+                                <View
+                                    key={item.skill}
+                                    accessible
+                                    accessibilityLabel={`${item.skill}, asked for by ${item.postings} recent postings: ${item.quote}`}
+                                    style={styles.skill}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.line,
+                                            {
+                                                color: text,
+                                                backgroundColor:
+                                                    evidenceHighlight(0.28),
+                                            },
+                                        ]}
+                                    >
+                                        {`“${item.quote}”`}
+                                    </Text>
+                                    <Text
+                                        style={[
+                                            styles.meta,
+                                            {color: LABEL.secondary},
+                                        ]}
+                                    >
+                                        {`${item.skill} · ${item.postings} postings`}
                                     </Text>
                                 </View>
                             ))}
@@ -133,6 +176,7 @@ const styles = StyleSheet.create({
     chapter: {flexDirection: "row", alignItems: "baseline", gap: SPACING[3]},
     day: {...TYPE.footnote, width: 52},
     line: {...TYPE.subheadline, flexShrink: 1, paddingHorizontal: 3},
+    skill: {alignItems: "flex-start"},
     section: {
         ...TYPE.footnote,
         marginTop: SPACING[5],

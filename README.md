@@ -194,13 +194,19 @@ Forms change as you fill them, so Aroo reads the form again after filling and an
 
 On Android, with notification access, Aroo also reads the replies to applications he sent: an offer, an interview invite, a test, or a no. Fixed phrases decide on the phone, the verdict goes onto the application in the trail log, and the email's text is deleted ([`employerReply.ts`](src/autopilot/domain/employerReply.ts)). Each answer then teaches the next search: postings with the same role words, seniority, employer, job board and remote or on-site work move up after interviews and down after a no, and three weeks of silence counts as a small no ([`learning.ts`](src/autopilot/domain/learning.ts)). The lessons only reorder postings that already fit, with a capped pull, so a lucky reply can't take the search somewhere the resume doesn't go.
 
+### He aims one level up
+
+Your resume's current title tells Aroo where you are. Each run keeps a quarter of its picks for postings one level up (Senior to Staff or Lead, a title with no level to Senior), and your current level fills the rest; the next level takes more only when nothing else is left ([`careerStep.ts`](src/autopilot/domain/careerStep.ts)). Pay counts too: a posting whose published range sits above the salary you ask for (in the same currency) moves a little up, one whose whole range is under it a little down, and a posting that publishes no range is never dropped for it. It's the same reading of a posting's range that answers salary questions ([`pay.ts`](src/autopilot/domain/pay.ts)).
+
+The trail log also lists the three skills recent postings ask for most that your resume doesn't show, each in one posting's own words. A skill shows once two postings ask for it; dealbreakers never count, and there are no reminders or streaks ([`skillsToGrow.ts`](src/autopilot/domain/skillsToGrow.ts)).
+
 Two guards make unattended sending safe: the app checks that the page on screen is the posting it means to apply to (by the posting's id or title) before it touches a form, so a slow page or a redirect never gets the wrong application; and custom dropdowns (React-select on Greenhouse and others) are read and picked through the component itself, not by guessing at clicks.
 
 What it still never does: sign in for you, touch a CAPTCHA, or send more than 15 applications a week. A posting is marked **Sent** only when the employer's page confirms it, in the page's fixed phrases or, in another language or wording, in a sentence the model quotes and the code finds on the page. A send the page never confirmed is never sent twice on its own: tap it to **Send again** once you've checked your email.
 
 On the web the autopilot finds, judges and writes; a browser can't submit another site's form, so sending happens on Android and iOS. Set `EXPO_PUBLIC_AUTOPILOT_MODE=rehearse` for a build that fills every form and stops before Send; those postings show as **Not sent · Rehearsal build**.
 
-The code is in [`src/autopilot`](src/autopilot): `domain/` holds the rules (application lifecycle, budget, gates, form planning, submit policy), `application/scoutRun.ts` runs one pass, and `infrastructure/` holds the job-board clients, the grounded discovery and the page scripts.
+The code is in [`src/autopilot`](src/autopilot): `domain/` holds the rules (application lifecycle, budget, gates, form planning, submit policy, learning, the career step, pay, skills to grow), `application/scoutRun.ts` runs one pass, and `infrastructure/` holds the job-board clients, the grounded discovery and the page scripts.
 
 ## What makes the answers trustworthy
 

@@ -1,3 +1,4 @@
+import type {CareerStep} from "./careerStep";
 import type {Lead} from "./lead";
 
 /**
@@ -14,6 +15,8 @@ export type SearchPlan = {
     /** Places the candidate can work; empty means anywhere. */
     readonly locations: readonly string[];
     readonly remoteOk: boolean;
+    /** One level above the person's current title (see careerStep.ts). */
+    readonly step?: CareerStep;
 };
 
 const STOP_WORDS = new Set([
@@ -109,6 +112,13 @@ export type RankedLead = {readonly lead: Lead; readonly score: number};
 /** Applications to one company in a single run. */
 export const MAX_PER_COMPANY = 2;
 
+/**
+ * Seats in each run for postings one level up (see careerStep.ts): a
+ * bounded share, so the step up is in every run and the current level
+ * still fills most of it.
+ */
+export const NEXT_LEVEL_SHARE = 0.25;
+
 /** Whether the person can truthfully apply where a posting is. */
 export type Reach = (lead: Lead) => "yes" | "no" | "unknown";
 
@@ -118,8 +128,13 @@ export const rankLeads = (
     limit: number,
     now = Date.now(),
     reach: Reach = () => "unknown",
-    /** What replies taught (see learning.ts): reorders fits, never admits a misfit. */
-    boost: (lead: Lead) => number = () => 0
+    /**
+     * Small nudges, what replies taught (learning.ts) and the pay floor
+     * (pay.ts): they reorder fits, never admit a misfit.
+     */
+    boost: (lead: Lead) => number = () => 0,
+    /** Whether a posting is one level above the person's current title. */
+    oneLevelUp: (lead: Lead) => boolean = () => false
 ): RankedLead[] => {
     const ranked = leads
         .filter((lead) => locationFits(plan, lead))
@@ -138,6 +153,7 @@ export const rankLeads = (
             return {
                 lead,
                 title,
+                up: oneLevelUp(lead),
                 score:
                     title * 0.6 +
                     skills * 0.3 +
@@ -152,19 +168,32 @@ export const rankLeads = (
     const seenRole = new Set<string>();
     const perCompany = new Map<string, number>();
     const picked: RankedLead[] = [];
-    for (const item of ranked) {
-        const role = `${item.lead.company}|${item.lead.title}`.toLowerCase();
-        if (seenRole.has(role)) continue;
-        // Many applications to one employer at once read as spam and lower
-        // the odds for each; two per company per run.
-        const company = item.lead.company.toLowerCase();
-        if ((perCompany.get(company) ?? 0) >= MAX_PER_COMPANY) continue;
-        perCompany.set(company, (perCompany.get(company) ?? 0) + 1);
-        seenRole.add(role);
-        picked.push({lead: item.lead, score: item.score});
-        if (picked.length >= limit) break;
-    }
-    return picked;
+    const fill = (items: typeof ranked, upTo: number) => {
+        for (const item of items) {
+            if (picked.length >= upTo) return;
+            const role =
+                `${item.lead.company}|${item.lead.title}`.toLowerCase();
+            if (seenRole.has(role)) continue;
+            // Many applications to one employer at once read as spam and
+            // lower the odds for each; two per company per run.
+            const company = item.lead.company.toLowerCase();
+            if ((perCompany.get(company) ?? 0) >= MAX_PER_COMPANY) continue;
+            perCompany.set(company, (perCompany.get(company) ?? 0) + 1);
+            seenRole.add(role);
+            picked.push({lead: item.lead, score: item.score});
+        }
+    };
+    const up = ranked.filter((item) => item.up);
+    // The next level gets its seats first, then the current level fills
+    // the run; the step up takes more only when nothing else is left.
+    fill(up, Math.floor(limit * NEXT_LEVEL_SHARE));
+    fill(
+        ranked.filter((item) => !item.up),
+        limit
+    );
+    fill(up, limit);
+    // Best first: the run sends in this order until the budget is spent.
+    return picked.sort((a, b) => b.score - a.score);
 };
 
 const clean = (values: unknown, max: number): string[] =>
