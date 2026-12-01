@@ -42,6 +42,14 @@ export const codeAccessAskedAtom = atomWithStorage<boolean>(
     {getOnInit: true}
 );
 
+/** Employer replies are read up to this time (epoch ms); older ones are already kept. */
+export const repliesReadUntilAtom = atomWithStorage<number>(
+    "replies_read_until",
+    0,
+    storage,
+    {getOnInit: true}
+);
+
 /** When the last run started, so the app runs on its own at most twice a day. */
 export const lastAutopilotRunAtom = atomWithStorage<number>(
     "autopilot_last_run",

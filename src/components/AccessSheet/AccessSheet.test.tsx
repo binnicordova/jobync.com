@@ -47,7 +47,7 @@ describe("AccessSheet", () => {
         const onAllow = jest.fn();
         const onLater = jest.fn();
         render(<AccessSheet visible onAllow={onAllow} onLater={onLater} />);
-        expect(screen.getByText("Let Aroo read codes")).toBeTruthy();
+        expect(screen.getByText("Let Aroo read job mail")).toBeTruthy();
         expect(
             screen.getByText(/reads it from the notification and finishes/)
         ).toBeTruthy();

@@ -11,6 +11,9 @@ type VerificationCodesNativeModule = {
     hasAccess(): boolean;
     openAccessSettings(): void;
     recent(sinceMs: number): NativeCodeNotification[];
+    /** Employer replies from mail apps, kept on the phone until forgotten. */
+    replies?(sinceMs: number): NativeCodeNotification[];
+    forgetReplies?(untilMs: number): void;
 };
 
 /**

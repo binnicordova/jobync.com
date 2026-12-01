@@ -1,7 +1,11 @@
 import {StyleSheet, Text, TouchableOpacity, View} from "react-native";
 import type {Application} from "@/autopilot/domain/application";
 import {situationOf, waitsOnPerson} from "@/autopilot/domain/situation";
-import {HANDOFF_SHORT, SITUATION_DISPLAY} from "@/components/situationDisplay";
+import {
+    HANDOFF_SHORT,
+    REPLY_LABEL,
+    SITUATION_DISPLAY,
+} from "@/components/situationDisplay";
 import {LABEL, theme} from "@/theme/colors";
 import {SPACING} from "@/theme/spacing";
 import {TYPE} from "@/theme/type";
@@ -31,6 +35,9 @@ export const ApplicationRow = ({application, onPress}: Props) => {
             accessibilityLabel={[
                 `${application.posting.title} at ${application.posting.company}`,
                 status.label,
+                application.reply
+                    ? `Employer replied: ${REPLY_LABEL[application.reply.kind]}`
+                    : null,
                 application.handoff?.detail,
                 application.suspiciousLines
                     ? "Lines aimed at AI were removed before judging."
@@ -53,6 +60,9 @@ export const ApplicationRow = ({application, onPress}: Props) => {
                         application.posting.company,
                         application.matchPercentage !== undefined
                             ? `${application.matchPercentage}%`
+                            : null,
+                        application.reply
+                            ? REPLY_LABEL[application.reply.kind]
                             : null,
                     ]
                         .filter(Boolean)

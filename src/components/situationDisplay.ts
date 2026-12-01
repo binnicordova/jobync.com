@@ -1,4 +1,5 @@
 import type {HandoffReason} from "@/autopilot/domain/application";
+import type {ReplyKind} from "@/autopilot/domain/employerReply";
 import type {Situation} from "@/autopilot/domain/situation";
 import {TINT} from "@/theme/colors";
 
@@ -31,6 +32,14 @@ export const SITUATION_DISPLAY: Record<
  * Why an application waits, in a few words. The full sentence stays on the
  * application for screen readers and the form itself shows the rest.
  */
+/** What the employer answered, in the trail log's words. */
+export const REPLY_LABEL: Record<ReplyKind, string> = {
+    offer: "Offer",
+    interview: "Interview invite",
+    "next-step": "Assessment",
+    declined: "Declined",
+};
+
 export const HANDOFF_SHORT: Record<HandoffReason, string> = {
     eligibility: "Not eligible",
     captcha: "Human check on the form",

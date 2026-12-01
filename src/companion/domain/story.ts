@@ -30,7 +30,9 @@ export type FirstKind =
     | "bay"
     | "fetch"
     | "answer"
-    | "week";
+    | "week"
+    | "interview"
+    | "offer";
 
 export type First = {readonly at: number; readonly company?: string};
 export type Firsts = Readonly<Partial<Record<FirstKind, First>>>;
@@ -204,6 +206,10 @@ export const firstLine = (kind: FirstKind, first: First): string => {
             return "First answer learned";
         case "week":
             return "First full week";
+        case "interview":
+            return `First interview invite: ${company}`;
+        case "offer":
+            return `First offer: ${company}`;
     }
 };
 

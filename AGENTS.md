@@ -61,9 +61,11 @@ He feels alive without asking to be looked after: breathing, random blinks, fidg
 - Mark **Sent** only on the page's confirmation, in fixed phrases or a model-quoted sentence that the code finds on the page.
 - A send the page never confirmed is never sent again automatically; **Send again** needs the person's confirmation.
 
+**Learn from what employers answer, never from guesses.** Replies are read on the phone by fixed phrases (`src/autopilot/domain/employerReply.ts`): offer, interview, next step (a test) or declined, tied to a sent application only when the employer is named. Only the verdict is kept with the application. The lessons (`learning.ts`) move postings with the same role words, seniority, employer, board and remote or on-site work up or down; silence after 21 days counts as a small no. They reorder postings that already fit and are capped (±0.2 against a title's 0.6), so they never let in a posting the plan, the location or the person's work rights keep out. Market a learning claim only with what this loop does.
+
 **Never:** sign in for the person, touch a CAPTCHA or human check, send more than 15 applications a week, or type a code from a message that doesn't name the employer, the application system or "your application".
 
-**Privacy.** The person's saved answers never go to the cloud (the memory model runs on the device only). Security codes stay in memory for 20 minutes. Notification access is asked once, before the first search, with the reason first; a paste field always remains.
+**Privacy.** The person's saved answers never go to the cloud (the memory model runs on the device only). Security codes stay in memory for 20 minutes. Employer replies wait in the app's private storage only from mail apps, only about an application, for at most 30 days; once Aroo reads them he keeps the verdict and deletes the text. Notification access is asked once, before the first search, with the reason first; a paste field always remains.
 
 ## Architecture
 
@@ -71,7 +73,7 @@ Domain-driven, with ports and adapters around the AI and the platform:
 
 - `src/ai`: hybrid inference (device first, cloud fallback), independent of jobs.
 - `src/career`: job fit, evidence, resume import.
-- `src/autopilot`: `domain/` (pure rules: application lifecycle, budget, gates, form planning, standing answers, answer memory, submit policy, situations), `application/` (one run in `scoutRun.ts`, model answering, receipts), `infrastructure/` (job boards, discovery, page scripts injected into the WebView).
+- `src/autopilot`: `domain/` (pure rules: application lifecycle, budget, gates, form planning, standing answers, answer memory, submit policy, situations, employer replies, learning), `application/` (one run in `scoutRun.ts`, model answering, receipts), `infrastructure/` (job boards, discovery, page scripts injected into the WebView).
 - `src/companion`: Aroo. `domain/` is pure (poses, cues, story, the opening); `application/fromAutopilot.ts` is the **only** file that reads the autopilot.
 - `src/app`: route files only. Screens are components; state is jotai `atomWithStorage` with `getOnInit`.
 
