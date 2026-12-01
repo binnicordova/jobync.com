@@ -17,7 +17,7 @@
             "!**/.expo",
             "!**/public",
             "!**/.vscode",
-            "!**/.claude",
+            "!.claude",
             "!android",
             "!ios"
         ]
