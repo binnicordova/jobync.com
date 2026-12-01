@@ -50,7 +50,7 @@ const labels = (fields: readonly FormField[]) =>
  */
 /**
  * A question that exists to tell people from bots ("type 'I am a real
- * applicant' backward"). Jobync never answers one, and never remembers an
+ * applicant' backward"). Aroo never answers one, and never remembers an
  * answer to reuse: like a CAPTCHA, it is the person's to answer on the form.
  */
 const HUMAN_CHECK =
@@ -82,7 +82,7 @@ export const decideBeforeFill = (scan: FormScan): SubmitDecision | null => {
 };
 
 /**
- * Whether asking the person can help with a field that refused Jobync's
+ * Whether asking the person can help with a field that refused Aroo's
  * answer. A choice can: they may pick another option (a school missing from
  * the list). A typed field or a file can't: it refused what the resume says,
  * and the person would type the same thing. Unknown widgets count as choices.
@@ -142,7 +142,7 @@ export const decideSubmit = (
     return {submit: true};
 };
 
-/** Text employers show once an application is received, in the languages Jobync's boards use. */
+/** Text employers show once an application is received, in the languages Aroo's boards use. */
 const CONFIRMATION =
     /thank(s| you) for (applying|your (application|interest))|application (has been |was )?(successfully )?(submitted|received|sent)|we('ve| have) received your application|your application is (in|complete)|successfully applied|submission (was )?received|application submitted|we received your application|thanks for (your )?submission|gracias por (postular|aplicar|tu (postulaci[oó]n|solicitud|inter[eé]s))|(hemos recibido|recibimos) tu (postulaci[oó]n|solicitud|candidatura)|(postulaci[oó]n|solicitud|candidatura) (fue )?(enviada|recibida)|obrigad[oa] por (se candidatar|sua candidatura)|candidatura (enviada|recebida)|merci (pour|de) votre candidature|candidature (bien )?(envoy[ée]e|re[çc]ue)|vielen dank f[üu]r (ihre|deine) bewerbung|bewerbung (wurde )?(erfolgreich )?(gesendet|eingegangen|[üu]bermittelt)/i;
 

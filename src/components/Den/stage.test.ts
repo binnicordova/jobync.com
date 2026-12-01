@@ -1,9 +1,11 @@
+import {SPLASH} from "@/constants/splash";
 import {
     besidePup,
     DEN_BAR,
     denHeight,
     denSlot,
     type Frame,
+    openingPlacement,
     PUP_BASE,
     placementOf,
     stageOf,
@@ -59,5 +61,23 @@ describe("placementOf", () => {
             PHONE.height - PHONE.bottom - 8
         );
         expect(besidePup(PHONE).right).toBeGreaterThan(width);
+    });
+});
+
+describe("openingPlacement", () => {
+    it("puts him where the launch screen drew him: centred, at its width", () => {
+        const at = openingPlacement(PHONE);
+        const width = (PUP_BASE * at.scale * 124) / 80;
+        const height = PUP_BASE * at.scale;
+        expect(width).toBeCloseTo(SPLASH.pupWidth);
+        expect(at.x + width / 2).toBeCloseTo(PHONE.width / 2);
+        expect(at.y + height / 2).toBeCloseTo(PHONE.height / 2);
+    });
+
+    it("fits his whole body inside Android's round launch crop", () => {
+        const height = (SPLASH.pupWidth * 80) / 124;
+        expect(Math.hypot(SPLASH.pupWidth, height)).toBeLessThan(
+            SPLASH.imageWidth
+        );
     });
 });

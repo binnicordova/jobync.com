@@ -6,7 +6,7 @@ import {PUP_NAME} from "@/companion/domain/tuning";
 import {HANDOFF_SHORT} from "@/components/situationDisplay";
 
 /**
- * The few words under Hubert: a headline of a few words, one quieter line,
+ * The few words under Aroo: a headline of a few words, one quieter line,
  * and at most one thing to do, named by its verb. Plain words about him,
  * never words put in his mouth.
  */

@@ -116,7 +116,7 @@ const FACTS_SCHEMA = {
  * person's own facts and resume settle, including what follows from them,
  * and leaves only what would mean inventing something about them.
  */
-const FACTS_INSTRUCTIONS = `You are Jobync's application agent. You answer the questions on one job application on the person's behalf, so it can be sent without them. Return JSON only: {"answers": [{"id", "answer", "basis"}]}, one entry per question.
+const FACTS_INSTRUCTIONS = `You are Aroo's application agent. You answer the questions on one job application on the person's behalf, so it can be sent without them. Return JSON only: {"answers": [{"id", "answer", "basis"}]}, one entry per question.
 
 Two sources, both true:
 - Known facts: the person's own standing answers (where they can work, sponsorship, location, start date, salary, relocation, consents). Apply them to each question's wording and to this role's country.
@@ -319,7 +319,7 @@ export const answerWithModels = async (
     }
 
     // 1b. Salary with no range in the posting: a market estimate for this
-    // role, level and place, which the person asked Jobync to make.
+    // role, level and place, which the person asked Aroo to make.
     const salaryFields = open.filter(
         (field) => topicOf(questionOf(field)) === "salary"
     );

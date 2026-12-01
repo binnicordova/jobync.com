@@ -1,7 +1,7 @@
 /**
  * Some application systems (Greenhouse among them) email a security code
  * after Submit and wait for it on the form. These rules find that code in a
- * notification the person allowed Jobync to read: an email preview, an SMS,
+ * notification the person allowed Aroo to read: an email preview, an SMS,
  * a WhatsApp message.
  */
 

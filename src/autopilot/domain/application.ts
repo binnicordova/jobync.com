@@ -47,7 +47,7 @@ export type HandoffReason =
     /**
      * The person opens the filled form and presses Submit themselves: the
      * site turned away the automatic send ("There was an error processing
-     * your application", its anti-bot check, which Jobync never tries to get
+     * your application", its anti-bot check, which Aroo never tries to get
      * around), or a typed field wouldn't take what the resume says.
      */
     | "finish"

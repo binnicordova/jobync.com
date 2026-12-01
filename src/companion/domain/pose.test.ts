@@ -47,13 +47,13 @@ describe("poseOf", () => {
 describe("describePose", () => {
     it("says what the pose shows, with the posting", () => {
         expect(
-            describePose("point", {name: "Hubert", subject: "Engineer at Acme"})
-        ).toBe("Hubert points at Engineer at Acme.");
-        expect(describePose("beg", {name: "Hubert", asks: 2})).toBe(
-            "Hubert needs 2 answers only you can give."
+            describePose("point", {name: "Aroo", subject: "Engineer at Acme"})
+        ).toBe("Aroo points at Engineer at Acme.");
+        expect(describePose("beg", {name: "Aroo", asks: 2})).toBe(
+            "Aroo needs 2 answers only you can give."
         );
-        expect(describePose("beg", {name: "Hubert", codeWait: true})).toBe(
-            "Hubert is waiting for a security code."
+        expect(describePose("beg", {name: "Aroo", codeWait: true})).toBe(
+            "Aroo is waiting for a security code."
         );
     });
 });

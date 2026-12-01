@@ -6,7 +6,7 @@ import {codeAccessAskedAtom} from "@/stores/autopilotStore";
 import {VerificationCodes} from "../../modules/verification-codes";
 
 /**
- * Android's notification access for Jobync's code reader. Some employers
+ * Android's notification access for Aroo's code reader. Some employers
  * email a code after Send; with this access the reader finds it in the
  * email's notification and the application finishes without the person.
  * Read again whenever the person comes back from Settings.

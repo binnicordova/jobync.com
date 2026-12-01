@@ -150,7 +150,7 @@ const resolveMotion = (
 };
 
 /**
- * Hubert, drawn in layers that move like a body: the head snaps to where he
+ * Aroo, drawn in layers that move like a body: the head snaps to where he
  * looks, the loose skin of his ears and flews swings after it and settles,
  * his chest breathes at the pace of what he's doing, he blinks at random,
  * and while resting he falls into small habits that never repeat in a row.

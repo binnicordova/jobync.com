@@ -26,15 +26,15 @@ describe("Pup", () => {
     });
 
     it.each(POSES)("draws the %s pose as one labelled button", (pose) => {
-        render(<Pup pose={pose} label={`Hubert: ${pose}`} still />);
+        render(<Pup pose={pose} label={`Aroo: ${pose}`} still />);
         expect(
-            screen.getByRole("button", {name: `Hubert: ${pose}`})
+            screen.getByRole("button", {name: `Aroo: ${pose}`})
         ).toBeTruthy();
     });
 
     it("does what the pose is about when activated", () => {
         const onPress = jest.fn();
-        render(<Pup pose="beg" label="Hubert begs" onPress={onPress} />);
+        render(<Pup pose="beg" label="Aroo begs" onPress={onPress} />);
         fireEvent(screen.getByRole("button"), "accessibilityAction", {
             nativeEvent: {actionName: "activate"},
         });
@@ -44,7 +44,7 @@ describe("Pup", () => {
     it("offers the sound switch as a long press", () => {
         const onLongPress = jest.fn();
         render(
-            <Pup pose="rest" label="Hubert rests" onLongPress={onLongPress} />
+            <Pup pose="rest" label="Aroo rests" onLongPress={onLongPress} />
         );
         fireEvent(screen.getByRole("button"), "accessibilityAction", {
             nativeEvent: {actionName: "longpress"},
@@ -53,7 +53,7 @@ describe("Pup", () => {
     });
 
     it("keeps living at rest without throwing as habits come and go", () => {
-        render(<Pup pose="rest" label="Hubert rests" seed={9} />);
+        render(<Pup pose="rest" label="Aroo rests" seed={9} />);
         act(() => jest.advanceTimersByTime(60_000));
         expect(screen.getByRole("button")).toBeTruthy();
     });

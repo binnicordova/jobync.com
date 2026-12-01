@@ -10,7 +10,7 @@ import {SPACING} from "@/theme/spacing";
 type AnalyzeJobButtonProps = {
     onPress: () => void;
     bottom: number;
-    /** Beside Hubert in the corner, by default the screen's edge. */
+    /** Beside Aroo in the corner, by default the screen's edge. */
     right?: number;
     disabled?: boolean;
     busy?: boolean;

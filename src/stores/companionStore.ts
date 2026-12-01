@@ -35,3 +35,16 @@ export const pupFirstsAtom = atomWithStorage<Firsts>(
     storage,
     {getOnInit: true}
 );
+
+/** The end of the last trail the person has seen told: live, or in the opening. */
+export const pupToldAtom = atomWithStorage<number>("pup_told", 0, storage, {
+    getOnInit: true,
+});
+
+/** When the app last opened; 0 until the first opening is over. */
+export const pupOpenedAtAtom = atomWithStorage<number>(
+    "pup_opened_at",
+    0,
+    storage,
+    {getOnInit: true}
+);

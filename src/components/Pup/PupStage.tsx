@@ -22,7 +22,7 @@ type Props = {
 };
 
 /**
- * The one Hubert on the home screen. He is drawn once at PUP_BASE and moved
+ * The one Aroo on the home screen. He is drawn once at PUP_BASE and moved
  * and scaled between his places, so going from the den to the trail or a
  * page is him walking there, not a new drawing.
  */

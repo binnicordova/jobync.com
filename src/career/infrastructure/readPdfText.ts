@@ -10,7 +10,7 @@ export const readPdfText: PdfTextReader = async (file) => {
     if (!isAvailable()) {
         throw new ResumeImportError(
             "reader-unavailable",
-            "This build can't read PDFs. Use the Jobync app instead of Expo Go."
+            "This build can't read PDFs. Use the Aroo app instead of Expo Go."
         );
     }
     try {

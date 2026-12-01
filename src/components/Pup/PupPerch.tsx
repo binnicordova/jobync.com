@@ -13,9 +13,9 @@ type Props = {
 };
 
 /**
- * Hubert sitting on the top edge of a sheet, so whatever the sheet asks or
+ * Aroo sitting on the top edge of a sheet, so whatever the sheet asks or
  * tells comes with him: he begs over the questions, points over a good fit.
- * The home screen hides its own Hubert while a perched one is up.
+ * The home screen hides its own Aroo while a perched one is up.
  */
 const PERCH = 84;
 

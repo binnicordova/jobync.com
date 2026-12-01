@@ -48,7 +48,7 @@ const words = (text = "") => text.split(/\s+/).filter(Boolean).length;
 describe("briefOf", () => {
     it("asks for the resume before anything else", () => {
         const brief = briefOf(input({hasProfile: false, busy: true}));
-        expect(brief.headline).toBe("Hubert applies for you");
+        expect(brief.headline).toBe("Aroo applies for you");
         expect(brief.action).toEqual({kind: "add-resume", label: "Add resume"});
     });
 

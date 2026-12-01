@@ -1,7 +1,7 @@
 import type {CueKind, Pose} from "./pose";
 
 /** One constant, so the name can change in one line. */
-export const PUP_NAME = "Hubert";
+export const PUP_NAME = "Aroo";
 
 /** How long each cue holds before he goes back to what he was watching. */
 export const HOLDS: Readonly<Record<CueKind, number>> = {
@@ -115,6 +115,18 @@ export const VITALS: Readonly<Record<Pose, Vitals>> = {
         noseTwitch: true,
     },
 };
+
+/**
+ * The opening's beats, each long enough to see the pose land and its number
+ * count up. The longest replay (read, found, sent) stays under 2.3 s, and a
+ * tap skips it.
+ */
+export const OPENING_BEATS = {
+    read: 700,
+    found: 650,
+    sent: 900,
+    greet: 650,
+} as const;
 
 /** Between fidgets while resting, before jitter. */
 export const FIDGET_GAP_MS: readonly [number, number] = [4000, 10_000];

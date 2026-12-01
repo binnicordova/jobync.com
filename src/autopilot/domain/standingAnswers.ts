@@ -289,14 +289,14 @@ export const answerStanding = (
             return consent === null ? null : fitAnswer(field, yesNo(consent));
         }
         case "heard-about": {
-            // "Were you referred by ...?": no, Jobync applied directly.
+            // "Were you referred by ...?": no, Aroo applied directly.
             if (
                 /\breferr(al|ed)\b/i.test(question) &&
                 (field.options ?? []).some((option) => /^no\b/i.test(option))
             ) {
                 return fitAnswer(field, "No");
             }
-            // True of every application Jobync sends: it found the posting
+            // True of every application Aroo sends: it found the posting
             // on the company's own careers page or job board.
             const options = field.options ?? [];
             const careers = options.find((option) =>
@@ -569,10 +569,10 @@ export const salaryFromPosting = (posting: string): string | null => {
  * - sponsorship: needed anywhere the resume states no right to work (never
  *   claims a status the person may not have);
  * - notices and background checks: accepted, since applying is why they
- *   use Jobync;
+ *   use Aroo;
  * - voluntary demographics: declined; scores not on the resume: "Not
  *   applicable" when the form offers it;
- * - relocation and on-site: open, since Jobync only applies where the
+ * - relocation and on-site: open, since Aroo only applies where the
  *   search plan says they can work;
  * - good fits with gaps: sent from a 60% match (the judging model rarely
  *   scores a strong but imperfect fit above 70, so 70 sent almost nothing).

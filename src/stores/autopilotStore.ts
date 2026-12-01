@@ -34,7 +34,7 @@ export const applicationDraftsAtom = atomWithStorage<Record<string, Drafts>>(
     {getOnInit: true}
 );
 
-/** Hubert asked once for notification access to read security codes. */
+/** Aroo asked once for notification access to read security codes. */
 export const codeAccessAskedAtom = atomWithStorage<boolean>(
     "code_access_asked",
     false,

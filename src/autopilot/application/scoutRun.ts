@@ -734,7 +734,7 @@ export class ScoutRun {
             fields
         );
         if (!decision.submit) {
-            // A field that wouldn't take Jobync's answer (a school missing
+            // A field that wouldn't take Aroo's answer (a school missing
             // from the list): ask the person once; their answer is reused.
             const refused = fields.filter(
                 (field) =>
@@ -805,7 +805,7 @@ export class ScoutRun {
                     return {
                         handoff: {
                             reason: "code",
-                            detail: `${app.posting.company} sent a security code to finish the application. Allow Jobync to read notifications, or paste the code, then send it again.`,
+                            detail: `${app.posting.company} sent a security code to finish the application. Allow Aroo to read notifications, or paste the code, then send it again.`,
                         },
                     };
                 }

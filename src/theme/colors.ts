@@ -9,23 +9,40 @@ type ColorScheme = {
     darkness: string;
 };
 
+/**
+ * Aroo's own colours, each with one job, so a colour on screen always means
+ * the same thing:
+ *
+ * - ink: the near-black of his nose, for text at three strengths (LABEL).
+ * - tint: the liver brown of his ear, for what you can press or choose.
+ *   White on it reads at 8.6:1, and it stays far darker than the error red,
+ *   so the one thing to do never looks like Stop.
+ * - evidence: the yellow the page marks a posting's words with, and his
+ *   scent. The app icon's field is the same yellow.
+ * - green only for Sent, red only for failures and stopping
+ *   (situationDisplay.ts).
+ */
+const INK = "#2a1510";
+export const TINT = "#7a3a1f";
+
 const Colors: Record<ThemeType, ColorScheme> = {
     light: {
         background: "#ffffff",
-        text: "#1e1e1e",
-        // Apple's system blue.
-        accent: "#007aff",
+        text: INK,
+        accent: TINT,
         error: "#d32f2f",
-        lightness: "#e0e7ff",
-        darkness: "#0f172a",
+        // His coat at a whisper: tracks and quiet fills behind the tint.
+        lightness: "#f5ebe5",
+        darkness: INK,
     },
+    // Unused while the app keeps one light palette; kept in the same family.
     dark: {
-        background: "#0b1020",
-        text: "#f0f0f0",
-        accent: "#0a84ff",
+        background: "#1a110e",
+        text: "#f5ebe5",
+        accent: "#d08a62",
         error: "#ef5350",
-        lightness: "#1d4ed8",
-        darkness: "#93c5fd",
+        lightness: "#3a2219",
+        darkness: "#f5ebe5",
     },
 };
 
@@ -42,13 +59,13 @@ export const evidenceHighlight = (alpha: number) =>
     `rgba(255, 196, 0, ${alpha})`;
 
 /**
- * Apple's label colours: one ink at three strengths, so hierarchy comes from
- * contrast instead of more colours.
+ * Apple's label colours, in his nose's ink instead of grey-blue: one ink at
+ * three strengths, so hierarchy comes from contrast instead of more colours.
  */
 export const LABEL = {
-    primary: "#000000",
-    secondary: "rgba(60, 60, 67, 0.6)",
-    tertiary: "rgba(60, 60, 67, 0.3)",
-    separator: "rgba(60, 60, 67, 0.18)",
-    fill: "rgba(120, 120, 128, 0.12)",
+    primary: INK,
+    secondary: "rgba(42, 21, 16, 0.62)",
+    tertiary: "rgba(42, 21, 16, 0.32)",
+    separator: "rgba(42, 21, 16, 0.16)",
+    fill: "rgba(122, 58, 31, 0.1)",
 } as const;

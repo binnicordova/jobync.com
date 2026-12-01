@@ -67,7 +67,7 @@ const quietOf = (brief: Brief, onAction: Props["onAction"]) =>
     ) : null;
 
 /**
- * Hubert's place. In the den he is the screen: one line on where things
+ * Aroo's place. In the den he is the screen: one line on where things
  * stand, the one thing to do, and his last trail in three numbers. On the
  * trail it shrinks to the ground he walks under the live page.
  */

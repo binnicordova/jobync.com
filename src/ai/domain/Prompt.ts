@@ -7,7 +7,7 @@ export type Prompt = {
 };
 
 /**
- * Tasks that Jobync asks a model to do. Each one has a routing profile in
+ * Tasks that Aroo asks a model to do. Each one has a routing profile in
  * {@link TASK_PROFILES}; adding a task means deciding where it may run.
  */
 export type InferenceTask =

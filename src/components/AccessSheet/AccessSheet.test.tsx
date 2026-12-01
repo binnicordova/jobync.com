@@ -11,7 +11,7 @@ jest.mock("react-native-safe-area-context", () => ({
     useSafeAreaInsets: () => ({top: 0, bottom: 0, left: 0, right: 0}),
 }));
 
-describe("when Hubert asks to read codes", () => {
+describe("when Aroo asks to read codes", () => {
     const ready = {
         supported: true,
         on: false,
@@ -47,7 +47,7 @@ describe("AccessSheet", () => {
         const onAllow = jest.fn();
         const onLater = jest.fn();
         render(<AccessSheet visible onAllow={onAllow} onLater={onLater} />);
-        expect(screen.getByText("Let Hubert read codes")).toBeTruthy();
+        expect(screen.getByText("Let Aroo read codes")).toBeTruthy();
         expect(
             screen.getByText(/reads it from the notification and finishes/)
         ).toBeTruthy();
