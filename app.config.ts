@@ -5,7 +5,7 @@ const EAS_OWNER = process.env.EAS_OWNER; // by https://www.binnicordova.com
 const EAS_SLUG = "jobync";
 const EAS_PROJECT_ID = process.env.EAS_PROJECT_ID;
 
-const VERSION = "0.0.7";
+const VERSION = "0.1.0";
 
 const APP_VARIANTS = {
     development: {
@@ -131,7 +131,13 @@ export default ({config}: {config: ExpoConfig}): ExpoConfig => ({
             "expo-build-properties",
             {
                 // firebase-ai-ondevice (Gemini Nano via ML Kit) needs Android 8.0+.
-                android: {minSdkVersion: 26},
+                android: {
+                    minSdkVersion: 26,
+                    // pdfbox-android (resume import) can decode JPEG 2000
+                    // through an optional library the app doesn't ship;
+                    // without this R8 stops the release build.
+                    extraProguardRules: "-dontwarn com.gemalto.jp2.**",
+                },
             },
         ],
     ],
