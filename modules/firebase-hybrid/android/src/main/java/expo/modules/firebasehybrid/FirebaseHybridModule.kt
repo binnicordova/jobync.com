@@ -16,6 +16,7 @@ import com.google.firebase.ai.type.PublicPreviewAPI
 import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
@@ -29,6 +30,7 @@ class ConfigureOptions : Record {
   @Field val apiKey: String = ""
   @Field val projectId: String = ""
   @Field val appId: String = ""
+  @Field val androidAppId: String = ""
   @Field val appCheckDebugToken: String = ""
 }
 
@@ -36,6 +38,9 @@ class GenerateOptions : Record {
   @Field val prompt: String = ""
   @Field val cloudModel: String = ""
   @Field val onDeviceOnly: Boolean = false
+  // Cloud calls on the phone come through here too, so they carry this
+  // module's App Check token (Play Integrity in store builds).
+  @Field val cloudOnly: Boolean = false
   @Field val maxOutputTokens: Int? = null
   @Field val temperature: Double? = null
   @Field val jsonOutput: Boolean = true
@@ -77,32 +82,48 @@ class FirebaseHybridModule : Module() {
   private fun configure(options: ConfigureOptions) {
     if (ai != null) return
     val context = requireNotNull(appContext.reactContext) { "React context is not ready" }
+    // A debug token is registered on the web app, so development builds keep
+    // that app's ID. Store builds carry no token: they run as the Android app,
+    // whose Play signing key Firebase trusts through Play Integrity.
+    val useDebugToken = options.appCheckDebugToken.isNotBlank()
+    val usePlayIntegrity = !useDebugToken && options.androidAppId.isNotBlank()
+    val appId = if (usePlayIntegrity) options.androidAppId else options.appId
     val app = FirebaseApp.getApps(context).firstOrNull { it.name == APP_NAME }
       ?: FirebaseApp.initializeApp(
         context,
         FirebaseOptions.Builder()
           .setApiKey(options.apiKey)
           .setProjectId(options.projectId)
-          .setApplicationId(options.appId)
+          .setApplicationId(appId)
+          // Play Integrity reads the Cloud project number from here and fails
+          // on a null; app IDs carry it ("1:<number>:android:<hash>").
+          .setGcmSenderId(appId.split(":").getOrNull(1).orEmpty())
           .build(),
         APP_NAME
       )
-    if (options.appCheckDebugToken.isNotBlank()) {
-      FirebaseAppCheck.getInstance(app).installAppCheckProviderFactory(
+    val appCheck = FirebaseAppCheck.getInstance(app)
+    if (useDebugToken) {
+      appCheck.installAppCheckProviderFactory(
         DebugTokenExchangeProvider.Factory(
           options.apiKey,
           options.projectId,
-          options.appId,
+          appId,
           options.appCheckDebugToken
         )
       )
+    } else if (usePlayIntegrity) {
+      appCheck.installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance())
     }
     ai = Firebase.ai(app, GenerativeBackend.googleAI())
   }
 
   private suspend fun generate(options: GenerateOptions): Map<String, Any?> {
     val firebaseAi = ai ?: throw AiCodedException("ERR_NOT_CONFIGURED", "Call configure() first")
-    val mode = if (options.onDeviceOnly) InferenceMode.ONLY_ON_DEVICE else InferenceMode.PREFER_ON_DEVICE
+    val mode = when {
+      options.onDeviceOnly -> InferenceMode.ONLY_ON_DEVICE
+      options.cloudOnly -> InferenceMode.ONLY_IN_CLOUD
+      else -> InferenceMode.PREFER_ON_DEVICE
+    }
     val model = firebaseAi.generativeModel(
       modelName = options.cloudModel,
       generationConfig = generationConfig {

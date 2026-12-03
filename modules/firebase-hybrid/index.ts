@@ -9,7 +9,10 @@ export type FirebaseHybridStatus =
 export type FirebaseHybridConfig = {
     apiKey: string;
     projectId: string;
+    /** The web app, used with a development debug token. */
     appId: string;
+    /** The Android app; store builds attest it through Play Integrity. */
+    androidAppId: string;
     appCheckDebugToken: string;
 };
 
@@ -17,6 +20,8 @@ export type FirebaseHybridRequest = {
     prompt: string;
     cloudModel: string;
     onDeviceOnly: boolean;
+    /** Gemini in the cloud only, with this module's App Check token. */
+    cloudOnly?: boolean;
     maxOutputTokens?: number;
     temperature?: number;
     jsonOutput?: boolean;

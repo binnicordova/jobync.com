@@ -1,11 +1,13 @@
 import {
     APP_CHECK_DEBUG_TOKEN,
     FIREBASE_AI_CLOUD_MODEL,
+    FIREBASE_ANDROID_APP_ID,
     FIREBASE_CONFIG,
 } from "@/constants/env";
 import {FirebaseHybrid} from "../../../../modules/firebase-hybrid";
 import {AiError, type AiErrorReason} from "../../domain/errors";
 import type {Generation} from "../../domain/Generation";
+import type {InferenceSource} from "../../domain/InferenceSource";
 import type {
     GenerateCommand,
     LanguageModelPort,
@@ -40,21 +42,48 @@ const promptFor = (command: GenerateCommand) =>
         command.prompt.input,
     ].join("\n");
 
+/** One configure call for both sides: the module keeps a single Firebase app. */
+let configured: Promise<void> | null = null;
+
+const configure = (): Promise<void> => {
+    if (!FirebaseHybrid) return Promise.resolve();
+    configured ??= FirebaseHybrid.configure({
+        apiKey: FIREBASE_CONFIG.apiKey,
+        projectId: FIREBASE_CONFIG.projectId,
+        appId: FIREBASE_CONFIG.appId,
+        androidAppId: FIREBASE_ANDROID_APP_ID,
+        appCheckDebugToken: APP_CHECK_DEBUG_TOKEN,
+    }).catch((error: unknown) => {
+        configured = null;
+        throw error;
+    });
+    return configured;
+};
+
 /**
  * Firebase AI Logic hybrid inference on Android and iOS through the local
  * firebase-hybrid Expo module: Gemini Nano (Android) or Apple Foundation
  * Models (iOS) on the device when available, Gemini in the cloud otherwise.
+ *
+ * The cloud side exists because the module's App Check is the one a store
+ * build can pass (Play Integrity); the JS SDK on a phone has only debug tokens.
  */
 export class FirebaseHybridNativeModel implements LanguageModelPort {
-    readonly preferredSource = "on-device" as const;
-    private configured: Promise<void> | null = null;
+    readonly preferredSource: InferenceSource;
+
+    constructor(side: InferenceSource = "on-device") {
+        this.preferredSource = side;
+    }
 
     async readiness(): Promise<ModelReadiness> {
         if (!FirebaseHybrid) {
             return {status: "unavailable", reason: "native module not built"};
         }
         try {
-            await this.configure();
+            await configure();
+            if (this.preferredSource === "cloud") {
+                return {status: "ready", contextTokens: null};
+            }
             const status = await FirebaseHybrid.status();
             if (status === "available") {
                 return {
@@ -80,11 +109,16 @@ export class FirebaseHybridNativeModel implements LanguageModelPort {
         }
         const startedAt = Date.now();
         try {
-            await this.configure();
+            await configure();
+            const cloudOnly = this.preferredSource === "cloud";
             const reply = await FirebaseHybrid.generate({
                 prompt: promptFor(command),
                 cloudModel: FIREBASE_AI_CLOUD_MODEL,
-                onDeviceOnly: Boolean(command.onDeviceOnly),
+                onDeviceOnly: !cloudOnly && Boolean(command.onDeviceOnly),
+                // Binaries up to 0.1.0 (code 4) ignore this and prefer the
+                // device, which still reaches the cloud on phones without
+                // an on-device model.
+                cloudOnly,
                 maxOutputTokens: command.maxOutputTokens,
                 temperature: command.temperature,
                 jsonOutput: true,
@@ -104,22 +138,8 @@ export class FirebaseHybridNativeModel implements LanguageModelPort {
             throw new AiError(
                 REASON_BY_CODE[code] ?? "failed",
                 (error as Error).message ?? String(error),
-                {source: "on-device", cause: error}
+                {source: this.preferredSource, cause: error}
             );
         }
-    }
-
-    private configure(): Promise<void> {
-        if (!FirebaseHybrid) return Promise.resolve();
-        this.configured ??= FirebaseHybrid.configure({
-            apiKey: FIREBASE_CONFIG.apiKey,
-            projectId: FIREBASE_CONFIG.projectId,
-            appId: FIREBASE_CONFIG.appId,
-            appCheckDebugToken: APP_CHECK_DEBUG_TOKEN,
-        }).catch((error: unknown) => {
-            this.configured = null;
-            throw error;
-        });
-        return this.configured;
     }
 }
