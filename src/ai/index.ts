@@ -11,8 +11,8 @@ import {
     HybridInferenceService,
     type InferenceObserver,
 } from "./application/HybridInferenceService";
+import {createCloudModel} from "./infrastructure/createCloudModel";
 import {createOnDeviceModel} from "./infrastructure/createOnDeviceModel";
-import {FirebaseCloudModel} from "./infrastructure/firebase/FirebaseCloudModel";
 
 const logInference: InferenceObserver = (event) => {
     if (!__DEV__) return;
@@ -23,7 +23,7 @@ const logInference: InferenceObserver = (event) => {
 
 export const hybridInference = new HybridInferenceService({
     onDevice: createOnDeviceModel(),
-    cloud: new FirebaseCloudModel(),
+    cloud: createCloudModel(),
     observer: logInference,
 });
 

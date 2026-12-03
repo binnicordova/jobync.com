@@ -23,5 +23,7 @@ dependencies {
   // Kotlin 2.4, which Expo SDK 58's Kotlin 2.2 compiler can't read.
   implementation 'com.google.firebase:firebase-ai-ondevice:16.0.0-beta07'
   implementation 'com.google.firebase:firebase-appcheck:20.1.0'
+  // Store builds prove they are the real app through Play Integrity.
+  implementation 'com.google.firebase:firebase-appcheck-playintegrity:20.1.0'
   implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'
 }

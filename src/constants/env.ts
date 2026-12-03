@@ -9,6 +9,13 @@ export const FIREBASE_CONFIG = {
     appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID ?? "",
 };
 
+/**
+ * The Android app (com.jobync) in the same Firebase project. Store builds use
+ * it with Play Integrity, so they need no debug token.
+ */
+export const FIREBASE_ANDROID_APP_ID =
+    process.env.EXPO_PUBLIC_FIREBASE_ANDROID_APP_ID ?? "";
+
 /** Cloud model for Firebase AI Logic (Gemini Developer API backend). */
 export const FIREBASE_AI_CLOUD_MODEL =
     process.env.EXPO_PUBLIC_FIREBASE_AI_MODEL || "gemini-3.5-flash-lite";
@@ -18,9 +25,9 @@ export const APP_CHECK_RECAPTCHA_SITE_KEY =
     process.env.EXPO_PUBLIC_APP_CHECK_RECAPTCHA_SITE_KEY ?? "";
 
 /**
- * App Check debug token, registered in the Firebase console. Development and
- * hackathon builds only; production native builds should use Play Integrity
- * and App Attest through @react-native-firebase/app-check.
+ * App Check debug token, registered in the Firebase console. Development
+ * builds only: never set it for a store build, where anyone could read it out
+ * of the app. Android store builds use Play Integrity instead.
  */
 export const APP_CHECK_DEBUG_TOKEN =
     process.env.EXPO_PUBLIC_APP_CHECK_DEBUG_TOKEN ?? "";

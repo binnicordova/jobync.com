@@ -1,78 +1,97 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Privacy Policy</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Aroo Privacy Policy</title>
     <style>
-        body {
-            font-family: sans-serif;
-            line-height: 1.6;
-            margin: 0;
-            padding: 20px;
-        }
-        h1, h2 {
-            color: #333;
-        }
+        :root { --ink: #2a1510; --muted: #5c4a44; --yellow: #ffc400; --paper: #fffaf0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.6; color: var(--ink); background: var(--paper); margin: 0; }
+        main { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
+        h1 { font-size: 2rem; margin: 0 0 4px; }
+        h2 { font-size: 1.2rem; margin-top: 2rem; border-bottom: 3px solid var(--yellow); padding-bottom: 4px; }
+        p.meta { color: var(--muted); margin-top: 0; }
+        table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+        th, td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid #e8dcc8; }
+        th { background: #fff1c2; }
     </style>
 </head>
 <body>
+<main>
+    <h1>Aroo Privacy Policy</h1>
+    <p class="meta">Last updated: December 1, 2026. Applies to the Aroo app (package com.jobync) on Android, iOS and the web.</p>
 
-    <h1>Privacy Policy for Aroo by Binni Cordova</h1>
-    <p><em>Last updated: August 14, 2025</em></p>
+    <p>Aroo is a pup who applies for jobs for you from one resume. Aroo has no accounts and no servers of its own: what you give the app stays on your device, except for the parts listed below that have to leave it for Aroo to work.</p>
 
-    <p>Aroo by Binni Cordova values your privacy and is committed to protecting the personal information you share with us. This Privacy Policy explains what data we collect, how we use it, and how you can control the personal information we hold.</p>
-
-    <h2>1. Information We Collect</h2>
-    <p>Aroo by Binni Cordova may collect the following types of information:</p>
+    <h2>1. What stays on your device</h2>
     <ul>
-    <li><strong>Personal Information:</strong> Such as your name, email address, and other contact details you provide when creating an account on Aroo by Binni Cordova.</li>
-        <li><strong>Usage Information:</strong> Data about how you interact with the application, such as the sections you visit and the features you use, to improve the user experience.</li>
-        <li><strong>Device Information:</strong> We may collect information about your device, including the model, operating system, and unique device identifiers.</li>
-        <li><strong>Location Information:</strong> We may collect your precise location data with your consent to provide location-based services.</li>
+        <li><strong>Your resume</strong> and the profile Aroo reads from it.</li>
+        <li><strong>Your answers</strong> to application questions (for example work authorization, salary, start date). They are stored on the device and never sent to the cloud AI.</li>
+        <li><strong>Your applications</strong>: the postings Aroo found, his verdicts, the forms he filled and whether each was sent.</li>
+        <li><strong>What Aroo learned</strong>: the verdicts of employer replies (offer, interview, next step or declined) and the preferences he draws from them.</li>
+    </ul>
+    <p>Uninstalling the app, or clearing its storage, deletes all of it. There is nothing to delete on our side, because we never receive it.</p>
+
+    <h2>2. Notification access (Android, optional)</h2>
+    <p>If you allow it, Aroo reads notifications on your phone for two things only:</p>
+    <ul>
+        <li><strong>Security codes</strong> that employers' application systems send while Aroo applies. Aroo keeps a code in memory for at most 20 minutes, and only uses a code whose message names the employer, the application system or "your application".</li>
+        <li><strong>Replies to your applications</strong> from mail apps. Aroo keeps such a message in the app's private storage for at most 30 days, only when it is about a job application. Once he reads it, he keeps the verdict and deletes the text.</li>
+    </ul>
+    <p>All of this happens on the device. Notification text is never sent to us or to the AI. You can turn the access off at any time in your phone's settings, and you can always paste a code instead.</p>
+
+    <h2>3. What leaves your device, and why</h2>
+    <table>
+        <tr><th>Data</th><th>Sent to</th><th>Why</th></tr>
+        <tr>
+            <td>Resume text and the text of a job posting</td>
+            <td>Google, through Firebase AI Logic (Gemini), only when your phone cannot run the model itself</td>
+            <td>To judge the fit and write the resume and letter for that posting. Aroo tries Gemini Nano on the device first. The cloud service runs on a paid tier, where Google does not use the content to improve its products.</td>
+        </tr>
+        <tr>
+            <td>Your application: resume, letter and form answers</td>
+            <td>The employer you apply to, through their own application page</td>
+            <td>Sending applications is what you set Aroo up to do. Each employer handles your application under its own privacy policy.</td>
+        </tr>
+        <tr>
+            <td>Search words such as job titles and places</td>
+            <td>Job boards and search services Aroo reads postings from (for example Greenhouse, Lever, Ashby and DuckDuckGo)</td>
+            <td>To find postings that fit your resume.</td>
+        </tr>
+        <tr>
+            <td>An integrity check of the app and device</td>
+            <td>Google (Firebase App Check with Play Integrity)</td>
+            <td>To prove requests to the AI come from the real Aroo app, so others cannot use its quota.</td>
+        </tr>
+        <tr>
+            <td>App version and platform</td>
+            <td>Expo (expo.dev)</td>
+            <td>To download app updates.</td>
+        </tr>
+    </table>
+    <p>We do not sell your data, show ads, or use analytics or tracking SDKs.</p>
+
+    <h2>4. Pages you open in the app</h2>
+    <p>Aroo opens employers' job pages in an in-app browser. Those sites may set cookies and collect data under their own policies.</p>
+
+    <h2>5. Children</h2>
+    <p>Aroo is meant for people old enough to apply for jobs and is not directed at anyone under 18.</p>
+
+    <h2>6. Security</h2>
+    <p>Data on the device is kept in the app's private storage. Data that leaves the device travels over encrypted connections (HTTPS).</p>
+
+    <h2>7. Your choices</h2>
+    <ul>
+        <li>Edit or remove any saved answer in the app, under <em>Your answers</em>.</li>
+        <li>Turn off notification access in your phone's settings.</li>
+        <li>Delete everything by clearing the app's storage or uninstalling it.</li>
     </ul>
 
-    <h2>2. How We Use Your Information</h2>
-    <p>We use your information to:</p>
-    <ul>
-    <li>Facilitate the use of the application and its features.</li>
-    <li>Maintain and improve our services, tailoring the user experience based on your preferences.</li>
-    <li>Send you notifications related to the app's functionality (if you have given your consent).</li>
-    <li>Comply with legal obligations and protect the security of our users.</li>
-    </ul>
+    <h2>8. Changes</h2>
+    <p>When this policy changes, the new version is published at this address with a new date.</p>
 
-    <h2>3. Sharing Your Information</h2>
-    <p>Aroo by Binni Cordova does not share, sell, or rent your personal information to third parties without your consent, except in the following cases:</p>
-    <ul>
-        <li><strong>Service Providers:</strong> We may share information with service providers who help us operate our application and improve our services.</li>
-        <li><strong>Legal Requirements:</strong> We may disclose your information if required by law or to respond to governmental requests.</li>
-    </ul>
-
-    <h2>4. Security of Your Information</h2>
-    <p>We implement security measures to protect your personal information against unauthorized access, alteration, disclosure, or destruction. However, we cannot guarantee the absolute security of data transmitted over the internet.</p>
-
-    <h2>5. Data Retention</h2>
-    <p>We retain your personal data as long as you maintain an active account with Aroo by Binni Cordova. If you decide to delete your account, we will delete or anonymize your data, unless we are required to retain it for legal reasons.</p>
-
-    <h2>6. Your Rights and Choices</h2>
-    <p>You have the right to:</p>
-    <ul>
-        <li>Access your personal data and request a copy.</li>
-        <li>Request the correction or deletion of your personal information.</li>
-        <li>Withdraw your consent for the processing of your data at any time.</li>
-    </ul>
-    <p>To exercise these rights, please contact us via email at: contact@tappro.com.</p>
-
-    <h2>7. Changes to This Privacy Policy</h2>
-    <p>We may update our Privacy Policy from time to time. We will notify you of any changes by posting the new policy on this page. We recommend that you review this page periodically to stay informed.</p>
-
-    <h2>8. Contact Us</h2>
-    <p>If you have questions or concerns about our Privacy Policy or how we handle your personal data, please contact us at:</p>
-    <p>
-        LlaApp solutions<br>
-        Email: llaapp.solutions@gmail.com<br>
-        Phone: +1 650 374 4225
-    </p>
-
+    <h2>9. Contact</h2>
+    <p>LlaApp solutions, developer of Aroo. Email: <a href="mailto:llaapp.solutions@gmail.com">llaapp.solutions@gmail.com</a></p>
+</main>
 </body>
 </html>
